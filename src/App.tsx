@@ -1,7 +1,9 @@
 import { useState, useSyncExternalStore } from 'react'
 import { emptyDraft, EntryForm } from './EntryForm'
-import { addRejection, type Rejection } from './wall'
+import { ShareDialog } from './ShareDialog'
+import { addRejection, type Rejection, type Wall } from './wall'
 import { WallArea } from './WallArea'
+import { WallHeading } from './WallHeading'
 import type { WallProblem, WallStore } from './wallStore'
 
 const PROBLEM_MESSAGES: Record<WallProblem, string> = {
@@ -18,7 +20,7 @@ export function App({ store }: { store: WallStore }) {
   // a phone turns. The draft is kept here so that this does not lose it.
   const [draft, setDraft] = useState(emptyDraft)
   const [addedId, setAddedId] = useState<string | null>(null)
-  const count = wall?.rejections.length
+  const [sharedWall, setSharedWall] = useState<Wall | null>(null)
 
   async function add(rejection: Rejection) {
     await store.change(addRejection(rejection))
@@ -38,10 +40,12 @@ export function App({ store }: { store: WallStore }) {
   return (
     // The browser tests wait for `data-saved` before they reload the page.
     <main data-saved={isSaved}>
-      <h1>My wall of rejections</h1>
-      <p className="count" role="status">
-        {count !== undefined && `${count} ${count === 1 ? 'rejection' : 'rejections'}`}
-      </p>
+      <WallHeading count={wall?.rejections.length} />
+      {wall && (
+        <button className="button share-button" onClick={() => setSharedWall(wall)}>
+          Share
+        </button>
+      )}
       {problem && (
         <p className="problem" role="alert">
           {PROBLEM_MESSAGES[problem]}
@@ -49,6 +53,7 @@ export function App({ store }: { store: WallStore }) {
       )}
       {!isWide && entryForm}
       <WallArea wall={wall} addedId={addedId} entryForm={isWide && entryForm} />
+      {sharedWall && <ShareDialog wall={sharedWall} onClose={() => setSharedWall(null)} />}
     </main>
   )
 }

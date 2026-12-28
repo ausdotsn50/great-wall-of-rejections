@@ -3,6 +3,11 @@
   min-width: 0;
 }
 
+html {
+  /* The scale of the Wall depends on the page width, so a scrollbar must not change that width. */
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -17,6 +22,12 @@ body {
 
 main {
   padding: 28px 20px 60px;
+}
+
+@media (width < 700px) {
+  main {
+    padding-inline: 8px;
+  }
 }
 
 h1 {
@@ -39,22 +50,41 @@ h1 {
   border-left: 6px solid #b3261e;
 }
 
-.wall {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 18px;
+.wall-area {
   max-width: 1200px;
   margin: auto;
 }
 
+.wall-area.reading {
+  max-height: 85svh;
+  overflow: auto;
+  outline: 2px solid #2b2119;
+}
+
+.view-switch {
+  display: block;
+  min-width: 80px;
+  min-height: 44px;
+  margin: 0 auto 12px;
+  border: 0;
+  background: #2b2119;
+  color: #fff;
+  font: 20px 'Gochi Hand', cursive;
+  cursor: pointer;
+}
+
+.wall {
+  position: relative;
+  transform-origin: 0 0;
+}
+
 .note {
+  position: absolute;
   display: flex;
   flex-direction: column;
   width: 170px;
-  /* A long text makes the Note taller, so that no text is cut. */
-  min-height: 170px;
+  height: 170px;
+  scroll-margin: 20px;
   padding: 20px 14px 10px;
   font-family: 'Gochi Hand', cursive;
   overflow-wrap: anywhere;
@@ -62,14 +92,14 @@ h1 {
 }
 
 .note strong {
-  font-size: 25px;
+  font-size: calc(25px * var(--text-scale, 1));
   font-weight: 400;
   line-height: 1;
 }
 
 .note span {
   margin-top: 7px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text-scale, 1));
   line-height: 1.1;
 }
 
@@ -87,6 +117,14 @@ h1 {
 .entry {
   padding-top: 12px;
   background: #fff;
+}
+
+.entry.above-wall {
+  position: static;
+  width: 240px;
+  height: auto;
+  margin: 0 auto 20px;
+  gap: 6px;
 }
 
 .entry input {

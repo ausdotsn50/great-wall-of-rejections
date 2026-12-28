@@ -35,8 +35,9 @@ test('a new store on the same browser loads the saved Wall', async () => {
   await second.sync()
 
   expect(second.getSnapshot()).toEqual({
-    wall: { version: 1, rejections: [acme] },
+    wall: { version: 1, rejections: [{ ...acme, x: 224, y: 30, tilt: expect.any(Number), color: 'yellow' }] },
     problem: null,
+    isSaved: true,
   })
   expect(names(second)).toEqual(['Acme'])
 })
@@ -55,8 +56,14 @@ test('a change in one tab appears in the other tab, and neither overwrites the o
 
   await vi.waitFor(() => {
     expect(names(tabA)?.toSorted()).toEqual(['Acme', 'Borealis', 'Cobalt'])
-    expect(names(tabB)).toEqual(names(tabA))
+    expect(tabB.getSnapshot().wall).toEqual(tabA.getSnapshot().wall)
   })
+  // Each tab placed its Note on the latest saved Wall, so all three have their own space.
+  expect(tabA.getSnapshot().wall?.rejections.map(({ x, y }) => [x, y])).toEqual([
+    [224, 30],
+    [418, 30],
+    [612, 30],
+  ])
 })
 
 test('tells its subscribers when the Wall changes', async () => {
@@ -71,6 +78,22 @@ test('tells its subscribers when the Wall changes', async () => {
   unsubscribe()
   await store.change(addRejection({ ...acme, id: 'b' }))
   expect(listener).not.toHaveBeenCalled()
+})
+
+test('shows a change at once, and says that it is saved only when it is in the database', async () => {
+  const factory = new IDBFactory()
+  const store = createWallStore(factory)
+  await store.sync()
+  expect(store.getSnapshot().isSaved).toBe(true)
+
+  const saving = store.change(addRejection(acme))
+  expect(names(store)).toEqual(['Acme'])
+  expect(store.getSnapshot().isSaved).toBe(false)
+  expect(await savedRecord(factory)).toBeUndefined()
+
+  await saving
+  expect(store.getSnapshot().isSaved).toBe(true)
+  expect(await savedRecord(factory)).toEqual(store.getSnapshot().wall)
 })
 
 /** A browser with no space left: every write aborts, as IndexedDB does on a quota error. */
@@ -91,11 +114,11 @@ test('keeps a Rejection on the page when saving fails, and saves it with the nex
   const disk = fillDisk()
   await store.change(addRejection(acme))
   expect(names(store)).toEqual(['Acme'])
-  expect(store.getSnapshot().problem).toBe('not-saved')
+  expect(store.getSnapshot()).toMatchObject({ problem: 'not-saved', isSaved: false })
 
   disk.freeSpace()
   await store.change(addRejection({ ...acme, id: 'b', who: 'Borealis' }))
-  expect(store.getSnapshot().problem).toBeNull()
+  expect(store.getSnapshot()).toMatchObject({ problem: null, isSaved: true })
 
   const reloaded = createWallStore(factory)
   await reloaded.sync()

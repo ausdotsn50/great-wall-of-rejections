@@ -1,7 +1,8 @@
 import { useRef, useState, type SubmitEvent } from 'react'
 import { today } from './day'
 import { ENTRY_POSITION } from './placement'
-import { DETAIL_LIMIT, WHO_LIMIT, type Rejection } from './wall'
+import { RejectionFields } from './RejectionFields'
+import type { Rejection } from './wall'
 
 /** What the person typed in the form and did not add yet. */
 export type Draft = {
@@ -43,36 +44,15 @@ export function EntryForm({ draft, onDraftChange, onAdd, isOnWall }: Props) {
   return (
     // The focus event also moves the date to the new day on a page that stays open overnight.
     <form
-      className={isOnWall ? 'note entry' : 'note entry above-wall'}
+      className={isOnWall ? 'note entry fields' : 'note entry fields above-wall'}
       style={isOnWall ? { left: ENTRY_POSITION.x, top: ENTRY_POSITION.y } : undefined}
       onSubmit={submit}
       onFocus={() => setCurrentDay(today())}
     >
-      <input
-        ref={whoInput}
-        className="who"
-        aria-label="Who said no?"
-        placeholder="Who said no?"
-        autoComplete="off"
-        required
-        maxLength={WHO_LIMIT}
-        value={who}
-        onChange={(event) => onDraftChange({ ...draft, who: event.target.value })}
-      />
-      <input
-        aria-label="Detail (optional)"
-        placeholder="Detail (optional)"
-        autoComplete="off"
-        maxLength={DETAIL_LIMIT}
-        value={detail}
-        onChange={(event) => onDraftChange({ ...draft, detail: event.target.value })}
-      />
-      <input
-        aria-label="Date"
-        type="date"
-        max="9999-12-31"
-        value={draft.date ?? currentDay}
-        onChange={(event) => onDraftChange({ ...draft, date: event.target.value })}
+      <RejectionFields
+        value={{ who, detail, date: draft.date ?? currentDay }}
+        onChange={(edit) => onDraftChange({ ...draft, ...edit })}
+        whoInput={whoInput}
       />
       <button>Stick it</button>
     </form>

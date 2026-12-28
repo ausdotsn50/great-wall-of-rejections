@@ -28,28 +28,97 @@ export type PlacedRejection = Rejection & Placement
 
 export type Wall = {
   version: 1
-  /** Oldest entry first. */
+  /** The stacking order: a later Note covers an earlier one. */
   rejections: PlacedRejection[]
+  /** True after the first deletion. A Wall that is empty again is not new, see `isNew`. */
+  hasDeletions?: true
 }
 
-/** A pure function: the store can run it more than once, on different Walls. */
+/** Returns a new Wall and does not change the given one. The store can run it more than once, on different Walls. */
 export type WallChange = (wall: Wall) => Wall
 
 export const emptyWall: Wall = { version: 1, rejections: [] }
 
-/** Chooses the place inside the change, so that it is free on the Wall that is saved at that moment. */
-export function addRejection(rejection: Rejection): WallChange {
+/** True until the person adds the first Rejection. */
+export function isNew(wall: Wall): boolean {
+  return wall.rejections.length === 0 && !wall.hasDeletions
+}
+
+/**
+ * Chooses the place inside the change, so that it is free on the Wall that is saved at that moment.
+ * The new Note also stays away from the positions in `keepFree`.
+ */
+export function addRejection(rejection: Rejection, keepFree: readonly Position[] = []): WallChange {
   return (wall) => ({
     ...wall,
-    rejections: [...wall.rejections, { ...rejection, ...newPlacement(wall.rejections) }],
+    rejections: [...wall.rejections, { ...rejection, ...newPlacement(wall.rejections, keepFree) }],
   })
 }
 
+/** The parts of a Rejection that a person can change. A part that is not given stays as it is. */
+export type RejectionEdit = Partial<Omit<Rejection, 'id'>>
+
+/**
+ * Give only the parts that the person changed, so that a change to another part in another tab stays.
+ * If the Rejection is deleted in the meantime, the edit does not bring it back.
+ */
+export function editRejection(id: string, edit: RejectionEdit): WallChange {
+  return (wall) => ({
+    ...wall,
+    rejections: wall.rejections.map((rejection) =>
+      rejection.id === id
+        ? {
+            ...rejection,
+            who: edit.who?.trim() || rejection.who,
+            detail: edit.detail?.trim() ?? rejection.detail,
+            date: edit.date || rejection.date,
+          }
+        : rejection,
+    ),
+  })
+}
+
+/** A deletion of one Rejection, and the change that brings it back. */
+export type Deletion = { remove: WallChange; undo: WallChange }
+
+/**
+ * `undo` brings back what the last run of `remove` took away, and not what the page showed: another
+ * tab can edit the same Rejection just before the deletion is saved.
+ */
+export function deletionOf(id: string): Deletion {
+  let removed: { rejection: PlacedRejection; below: Set<string>; above: Set<string> } | undefined
+  return {
+    remove(wall) {
+      const index = wall.rejections.findIndex((rejection) => rejection.id === id)
+      if (index < 0) return wall
+      const order = wall.rejections.map((rejection) => rejection.id)
+      removed = {
+        rejection: wall.rejections[index]!,
+        below: new Set(order.slice(0, index)),
+        above: new Set(order.slice(index + 1)),
+      }
+      return { ...wall, hasDeletions: true, rejections: wall.rejections.toSpliced(index, 1) }
+    },
+    undo(wall) {
+      if (!removed || wall.rejections.some((rejection) => rejection.id === id)) return wall
+      const { rejection, below, above } = removed
+      // Just below the lowest Note that covered it, or else just above the Notes that it covered.
+      const firstAbove = wall.rejections.findIndex((other) => above.has(other.id))
+      const index =
+        firstAbove >= 0 ? firstAbove : wall.rejections.findLastIndex((other) => below.has(other.id)) + 1
+      return { ...wall, rejections: wall.rejections.toSpliced(index, 0, rejection) }
+    },
+  }
+}
+
 /** Not random: a change can run more than once, and the Note must look the same each time. */
-export function newPlacement(rejections: readonly PlacedRejection[]): Placement {
+export function newPlacement(
+  rejections: readonly PlacedRejection[],
+  keepFree: readonly Position[] = [],
+): Placement {
   const count = rejections.length
   return {
-    ...firstFreeSpace(rejections),
+    ...firstFreeSpace([...rejections, ...keepFree]),
     tilt: (((count * 37) % 9) - 4) * 0.9,
     color: NEW_NOTE_COLORS[count % NEW_NOTE_COLORS.length]!,
   }

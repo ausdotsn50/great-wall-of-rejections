@@ -23,6 +23,8 @@ body,
 
 main {
   position: relative;
+  /* A click anywhere on the page closes the controls of a Note. */
+  min-height: 100vh;
   padding: 28px 20px 60px;
 }
 
@@ -187,6 +189,10 @@ h1 {
   font-size: 15px;
 }
 
+.note[tabindex] {
+  cursor: pointer;
+}
+
 .example {
   opacity: 0.65;
 }
@@ -204,7 +210,7 @@ h1 {
   gap: 6px;
 }
 
-.entry input {
+.fields input {
   width: 100%;
   padding: 3px 0;
   border: 0;
@@ -215,11 +221,11 @@ h1 {
   font: 18px 'Gochi Hand', cursive;
 }
 
-.entry .who {
+.fields .who {
   font-size: 23px;
 }
 
-.entry input::placeholder {
+.fields input::placeholder {
   color: #6b6259;
   opacity: 1;
 }
@@ -232,6 +238,50 @@ h1 {
   color: #fff;
   font: 18px 'Gochi Hand', cursive;
   cursor: pointer;
+}
+
+/* They are outside the Wall, so they have the same size at any scale of the Wall. */
+.controls {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 260px;
+  padding: 14px;
+  background: #fff;
+  box-shadow: 0 4px 16px #0008;
+}
+
+.controls input {
+  min-height: 44px;
+}
+
+.controls .actions {
+  display: flex;
+  gap: 8px;
+}
+
+.controls .actions .button {
+  flex: 1;
+}
+
+.undo {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 8px 8px 16px;
+  background: #fff;
+  box-shadow: 0 4px 16px #0008;
+  white-space: nowrap;
+  translate: -50%;
+}
+
+.selected {
+  outline: 3px solid #2b2119;
+  outline-offset: 2px;
 }
 
 :focus-visible {

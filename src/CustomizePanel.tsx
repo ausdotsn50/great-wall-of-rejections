@@ -118,7 +118,8 @@ export function CustomizePanel({ wall, onEdit, onStick, onClose }: Props) {
             <label className="title-field">
               Title
               <input
-                value={typedTitle ?? titleOf(wall)}
+                // Not what the person typed before another tab changed the title or loaded a backup.
+                value={typedTitle !== null && typedTitle.trim() === wall.title ? typedTitle : titleOf(wall)}
                 maxLength={TITLE_LIMIT}
                 autoComplete="off"
                 onChange={(event) => {

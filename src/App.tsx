@@ -1,7 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { writeBackup } from './backup'
+import { BackupActions } from './BackupActions'
+import { countLoad, countNote, isBackupDue, settle, type HistoryChange } from './backupHistory'
+import { BackupReminder } from './BackupReminder'
 import { CustomizePanel } from './CustomizePanel'
+import { today } from './day'
 import { emptyDraft, EntryForm } from './EntryForm'
+import { askToKeepData } from './keepData'
 import { useMovingItem } from './movingNote'
 import { NoteControls } from './NoteControls'
 import { ShareDialog } from './ShareDialog'
@@ -17,6 +23,8 @@ import {
   editWall,
   emptyWall,
   handwritingOf,
+  isNew,
+  replaceWall,
   stickersOf,
   titleOf,
   type Deletion,
@@ -24,6 +32,7 @@ import {
   type RejectionEdit,
   type StickerKind,
   type Wall,
+  type WallChange,
   type WallItem,
 } from './wall'
 import { visiblePart, WallArea } from './WallArea'
@@ -50,7 +59,7 @@ type LatestDeletion = Deletion & {
 }
 
 export function App({ store }: { store: WallStore }) {
-  const { wall, problem, isSaved } = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const { wall, history, problem, isSaved } = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const isWide = useIsWide()
   // The form moves to another place in the page when the window crosses 700 pixels, for example when
   // a phone turns. The draft is kept here so that this does not lose it.
@@ -76,14 +85,57 @@ export function App({ store }: { store: WallStore }) {
   // Another tab deleted what is selected. If "Undo" there brings it back, it is not selected.
   if (selection && !selected && !selectedSticker) setSelection(null)
 
+  // A backup replaced the Wall, here or in another tab. It can have a Note with the same id, so "Undo" and
+  // the typed text of the old Wall must not reach it.
+  const [knownLoads, setKnownLoads] = useState(history.loads)
+  if (knownLoads !== history.loads) {
+    setKnownLoads(history.loads)
+    setSelection(null)
+    setDeletion(null)
+  }
+
   const select = useCallback((id: string) => {
     // A second click on the selected Note keeps what the person typed.
     setSelection((current) => (current?.id === id ? current : { id, edit: {} }))
   }, [])
 
+  /** For a change that can bring the first Rejection of this browser. */
+  async function changeNotes(change: WallChange, historyChange: HistoryChange) {
+    let hasFirst = false
+    await store.change((wall) => {
+      const next = change(wall)
+      hasFirst = isNew(wall) && next.rejections.length > 0
+      return next
+    }, historyChange)
+    if (hasFirst) void askToKeepData()
+  }
+
+  function downloadBackup() {
+    const { wall, history } = store.getSnapshot()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(writeBackup(wall!))
+    link.download = `my-wall-of-rejections-backup-${today()}.json`
+    link.click()
+    // The browser does not say when it has read the file, so this waits much longer than it needs.
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    // It also does not say if the person kept the file. The start of the download counts.
+    settleHistory(history.added)
+  }
+
+  function settleHistory(added: number) {
+    void store.change((wall) => wall, settle(added))
+  }
+
+  /** The reminder goes away with the button that the person pressed, so the focus needs a new place. */
+  function answerReminder(answer: () => void) {
+    flushSync(answer)
+    focusItem(undefined)
+  }
+
   async function add(rejection: Rejection) {
     // "Undo" can still bring a Note back to its old place, so a new Note does not cover that place.
-    await store.change(addRejection(rejection, deletion && !('kind' in deletion.item) ? [deletion.item] : []))
+    const keepFree = deletion && !('kind' in deletion.item) ? [deletion.item] : []
+    await changeNotes(addRejection(rejection, keepFree), countNote)
     // Only now is the place final: another tab can add a Note at the same time.
     setAddedId(rejection.id)
   }
@@ -193,6 +245,13 @@ export function App({ store }: { store: WallStore }) {
         </p>
       )}
       {!isWide && entryForm}
+      {/* Below the form of a phone, so that the form does not move while the person types. */}
+      {wall && wall.rejections.length > 0 && isBackupDue(history) && (
+        <BackupReminder
+          onDownload={() => answerReminder(downloadBackup)}
+          onClose={() => answerReminder(() => settleHistory(history.added))}
+        />
+      )}
       <WallArea
         wall={wall}
         addedId={addedId}
@@ -202,6 +261,14 @@ export function App({ store }: { store: WallStore }) {
         moving={moving}
         moves={moves}
       />
+      {wall && (
+        <BackupActions
+          store={store}
+          wall={wall}
+          onDownload={downloadBackup}
+          onLoad={(backup) => void changeNotes(replaceWall(backup), countLoad)}
+        />
+      )}
       {deletion && (
         <UndoDeletion
           key={deletion.key}

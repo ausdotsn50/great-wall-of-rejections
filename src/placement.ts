@@ -55,12 +55,18 @@ export function firstFreeSpace(notes: readonly Space[]): Position {
   throw new Error('Unreachable: the space below the lowest Note is always free.')
 }
 
+/**
+ * More than 1000 rows of Notes. The Wall grows, so a person never reaches it, but a backup file can say anything,
+ * and a browser cannot show a page of any height.
+ */
+const LOWEST_EDGE = 200_000
+
 /** A pin and tape stick out above their Note by less than this, also with a tilt. */
 const ATTACHMENT_OVERHANG = 12
 
 /**
- * The nearest place where the whole Note or sticker is inside the left, right, and top edges, with its pin or
- * tape and the corners that its tilt turns outward. There is no bottom edge, because the Wall grows.
+ * The nearest place where the whole Note or sticker is inside the edges, with its pin or
+ * tape and the corners that its tilt turns outward. The Wall grows, so the bottom edge is very far down.
  */
 export function insideEdges({ x, y }: Position, { size, tilt, attachment = 'none' }: Footprint): Position {
   const length = SIZES[size]
@@ -68,7 +74,7 @@ export function insideEdges({ x, y }: Position, { size, tilt, attachment = 'none
   const corner = Math.ceil((length / 2) * (Math.cos(angle) + Math.sin(angle) - 1))
   return {
     x: Math.max(corner, Math.min(x, WALL_WIDTH - length - corner)),
-    y: Math.max(corner, attachment === 'none' ? 0 : ATTACHMENT_OVERHANG, y),
+    y: Math.max(corner, attachment === 'none' ? 0 : ATTACHMENT_OVERHANG, Math.min(y, LOWEST_EDGE - length - corner)),
   }
 }
 

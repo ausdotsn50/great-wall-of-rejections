@@ -1,6 +1,6 @@
 import { IDBFactory, IDBObjectStore as FDBObjectStore } from 'fake-indexeddb'
 import { afterEach, expect, test, vi } from 'vitest'
-import { addRejection, type Rejection, type Wall } from './wall'
+import { addRejection, deletionOf, editRejection, type Rejection, type Wall } from './wall'
 import { createWallStore, type WallStore } from './wallStore'
 
 const acme: Rejection = { id: 'a', who: 'Acme', detail: 'Never replied', date: '2026-03-04' }
@@ -64,6 +64,44 @@ test('a change in one tab appears in the other tab, and neither overwrites the o
     [418, 30],
     [612, 30],
   ])
+})
+
+test('an edit, a deletion, and Undo in two tabs lose no Note and double no Note', async () => {
+  const factory = new IDBFactory()
+  const tabA = createWallStore(factory)
+  const tabB = createWallStore(factory)
+  await tabA.change(addRejection(acme))
+  await tabA.change(addRejection({ ...acme, id: 'b', who: 'Borealis' }))
+  await tabB.sync()
+
+  // Tab A deletes the Note before it knows about the edit in tab B.
+  const inTabA = deletionOf('a')
+  await Promise.all([tabB.change(editRejection('a', { who: 'Zenith' })), tabA.change(inTabA.remove)])
+  await vi.waitFor(() => expect(names(tabB)).toEqual(['Borealis']))
+
+  await tabA.change(inTabA.undo)
+  await tabA.change(inTabA.undo)
+  await vi.waitFor(() => expect(names(tabB)).toEqual(['Zenith', 'Borealis']))
+  expect(tabA.getSnapshot().wall).toEqual(tabB.getSnapshot().wall)
+})
+
+test('a deletion and its Undo that could not be saved are saved with the next change', async () => {
+  const factory = new IDBFactory()
+  const store = createWallStore(factory)
+  await store.change(addRejection(acme))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  const disk = fillDisk()
+  const { remove, undo } = deletionOf('a')
+  await store.change(remove)
+  expect(names(store)).toEqual([])
+  await store.change(undo)
+  expect(names(store)).toEqual(['Acme'])
+
+  disk.freeSpace()
+  await store.change(addRejection({ ...acme, id: 'b', who: 'Borealis' }))
+  expect(names(store)).toEqual(['Acme', 'Borealis'])
+  expect(await savedRecord(factory)).toEqual(store.getSnapshot().wall)
 })
 
 test('tells its subscribers when the Wall changes', async () => {

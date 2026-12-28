@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ExampleNote, Note } from './Note'
 import { wallHeight, WALL_WIDTH } from './placement'
-import type { Wall } from './wall'
+import { isNew, type Wall } from './wall'
 
 type Props = {
   /** Null until the saved Wall is read. */
@@ -10,10 +10,13 @@ type Props = {
   addedId: string | null
   /** The entry form, if it is on the Wall. */
   entryForm: ReactNode
+  /** The Rejection of the selected Note. */
+  selectedId: string | null
+  onSelect: (id: string) => void
 }
 
 /** The Wall with its Notes at their saved positions, scaled down if the page is too narrow. */
-export function WallArea({ wall, addedId, entryForm }: Props) {
+export function WallArea({ wall, addedId, entryForm, selectedId, onSelect }: Props) {
   const area = useRef<HTMLElement>(null)
   const width = useWidth(area)
   const rejections = wall?.rejections ?? []
@@ -45,15 +48,21 @@ export function WallArea({ wall, addedId, entryForm }: Props) {
         className={isReading ? 'wall-area reading' : 'wall-area'}
         aria-label="Wall"
         // Safari does not let the keyboard scroll an area that cannot have the focus.
-        tabIndex={isReading ? 0 : undefined}
+        // Otherwise only the page itself can move the focus here, when a Note goes away.
+        tabIndex={isReading ? 0 : -1}
       >
         {/* A transform does not change the space that an element takes, so the frame has the scaled size. */}
         <div className="wall-frame" style={{ width: WALL_WIDTH * scale, height: height * scale }}>
           <div className="wall" style={{ width: WALL_WIDTH, height, transform: `scale(${scale})` }}>
             {entryForm}
-            {wall && rejections.length === 0 && <ExampleNote />}
+            {wall && isNew(wall) && <ExampleNote />}
             {rejections.map((rejection) => (
-              <Note key={rejection.id} rejection={rejection} />
+              <Note
+                key={rejection.id}
+                rejection={rejection}
+                isSelected={rejection.id === selectedId}
+                onSelect={onSelect}
+              />
             ))}
           </div>
         </div>

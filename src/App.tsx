@@ -1,7 +1,19 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { emptyDraft, EntryForm } from './EntryForm'
+import { NoteControls } from './NoteControls'
 import { ShareDialog } from './ShareDialog'
-import { addRejection, type Rejection, type Wall } from './wall'
+import { UndoDeletion } from './UndoDeletion'
+import {
+  addRejection,
+  deletionOf,
+  editRejection,
+  type Deletion,
+  type PlacedRejection,
+  type Rejection,
+  type RejectionEdit,
+  type Wall,
+} from './wall'
 import { WallArea } from './WallArea'
 import { WallHeading } from './WallHeading'
 import type { WallProblem, WallStore } from './wallStore'
@@ -13,6 +25,18 @@ const PROBLEM_MESSAGES: Record<WallProblem, string> = {
     'Your saved Wall could not be opened. New Notes on this page are not saved.',
 }
 
+/** The selected Note, and what the person typed in its controls and did not save yet. */
+type Selection = { id: string; edit: RejectionEdit }
+
+/** The latest deletion, while "Undo" is possible. */
+type LatestDeletion = Deletion & {
+  /** Another one for each deletion, also of the same Note. */
+  key: string
+  rejection: PlacedRejection
+  /** The Note that gets the focus if "Undo" goes away. */
+  neighborId: string | undefined
+}
+
 export function App({ store }: { store: WallStore }) {
   const { wall, problem, isSaved } = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const isWide = useIsWide()
@@ -22,10 +46,62 @@ export function App({ store }: { store: WallStore }) {
   const [addedId, setAddedId] = useState<string | null>(null)
   const [sharedWall, setSharedWall] = useState<Wall | null>(null)
 
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [deletion, setDeletion] = useState<LatestDeletion | null>(null)
+  const selected = wall?.rejections.find(({ id }) => id === selection?.id)
+  // Another tab deleted the selected Note. If "Undo" there brings it back, it is not selected.
+  if (selection && !selected) setSelection(null)
+
+  const select = useCallback((id: string) => {
+    // A second click on the selected Note keeps what the person typed.
+    setSelection((current) => (current?.id === id ? current : { id, edit: {} }))
+  }, [])
+
   async function add(rejection: Rejection) {
-    await store.change(addRejection(rejection))
+    // "Undo" can still bring a Note back to its old place, so a new Note does not cover that place.
+    await store.change(addRejection(rejection, deletion ? [deletion.rejection] : []))
     // Only now is the place final: another tab can add a Note at the same time.
     setAddedId(rejection.id)
+  }
+
+  function save({ id, edit }: Selection) {
+    if (Object.keys(edit).length) void store.change(editRejection(id, edit))
+    setSelection(null)
+  }
+
+  function remove(rejection: PlacedRejection) {
+    const rejections = wall!.rejections
+    const index = rejections.indexOf(rejection)
+    const latest = deletionOf(rejection.id)
+    void store.change(latest.remove)
+    setSelection(null)
+    setDeletion({
+      ...latest,
+      key: crypto.randomUUID(),
+      rejection,
+      neighborId: (rejections[index + 1] ?? rejections[index - 1])?.id,
+    })
+  }
+
+  function undo({ undo, rejection }: LatestDeletion) {
+    // The Note must be on the page before it can get the focus.
+    flushSync(() => {
+      void store.change(undo)
+      setDeletion(null)
+    })
+    focusNote(rejection.id)
+  }
+
+  /** Where the person pressed the mouse button. */
+  const pressed = useRef<EventTarget>(null)
+
+  /** Runs before the click has its own effect, so "Share", for example, shows the changed Note. */
+  function closeControls(event: MouseEvent) {
+    if (!selection) return
+    // A person can select text in a field and release the button outside the controls. A click from
+    // the keyboard has no detail and no press.
+    const start = (event.detail ? pressed.current : null) ?? event.target
+    if (!(start as Element).closest('.controls, .selected')) save(selection)
   }
 
   const entryForm = (
@@ -39,10 +115,14 @@ export function App({ store }: { store: WallStore }) {
 
   return (
     // The browser tests wait for `data-saved` before they reload the page.
-    <main data-saved={isSaved}>
+    <main
+      data-saved={isSaved}
+      onPointerDownCapture={(event) => (pressed.current = event.target)}
+      onClickCapture={closeControls}
+    >
       <WallHeading count={wall?.rejections.length} />
       {wall && (
-        <button className="button share-button" onClick={() => setSharedWall(wall)}>
+        <button className="button share-button" onClick={() => setSharedWall(store.getSnapshot().wall)}>
           Share
         </button>
       )}
@@ -52,10 +132,49 @@ export function App({ store }: { store: WallStore }) {
         </p>
       )}
       {!isWide && entryForm}
-      <WallArea wall={wall} addedId={addedId} entryForm={isWide && entryForm} />
+      <WallArea
+        wall={wall}
+        addedId={addedId}
+        entryForm={isWide && entryForm}
+        selectedId={selected?.id ?? null}
+        onSelect={select}
+      />
+      {deletion && (
+        <UndoDeletion
+          key={deletion.key}
+          onUndo={() => undo(deletion)}
+          onExpire={(hadFocus) => {
+            if (hadFocus) focusNote(deletion.neighborId, { preventScroll: true })
+            setDeletion(null)
+          }}
+        />
+      )}
+      {/* After "Undo", so that the controls are in front of it. */}
+      {selection && selected && (
+        <NoteControls
+          key={selected.id}
+          rejection={selected}
+          edit={selection.edit}
+          onEdit={(edit) => setSelection({ ...selection, edit: { ...selection.edit, ...edit } })}
+          onSave={() => {
+            focusNote(selected.id)
+            save(selection)
+          }}
+          onCancel={() => setSelection(null)}
+          onDelete={() => remove(selected)}
+          onFocusLost={() => focusNote(undefined)}
+        />
+      )}
       {sharedWall && <ShareDialog wall={sharedWall} onClose={() => setSharedWall(null)} />}
     </main>
   )
+}
+
+/** Moves the focus to a Note, or to the Wall if the Note is not there. */
+function focusNote(id: string | undefined, options?: FocusOptions) {
+  const note = id === undefined ? null : document.getElementById(id)
+  if (note) note.focus(options)
+  else document.querySelector<HTMLElement>('.wall-area')?.focus({ preventScroll: true })
 }
 
 const wideScreen = matchMedia('(width >= 700px)')

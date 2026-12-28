@@ -16,7 +16,8 @@ body {
 }
 
 body,
-.snapshot {
+.snapshot,
+.stage {
   /* Cork. A Snapshot can show an image, but not a CSS gradient. */
   background: #c8935a url('./cork.svg');
 }
@@ -79,6 +80,11 @@ h1 {
   cursor: pointer;
 }
 
+.button[aria-disabled='true'] {
+  background: #6b6259;
+  cursor: default;
+}
+
 .view-switch {
   display: block;
   margin: 0 auto 12px;
@@ -116,11 +122,153 @@ h1 {
   font: 32px/1 'Gochi Hand', cursive;
 }
 
-.share img {
-  display: block;
-  max-width: 100%;
+/* The Wall is on the left, and the choices are beside it. On a phone, the choices are above it. */
+.share-parts {
+  display: grid;
+  grid-template: 'choices preview' auto 'actions preview' 1fr / 230px 1fr;
+  gap: 16px 20px;
+}
+
+.choices {
+  grid-area: choices;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.choices fieldset {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.choices input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #2b2119;
+}
+
+.choices .size {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.choices .size input {
+  width: 100%;
+  height: 36px;
+}
+
+.choices p {
+  margin: 0;
+}
+
+.preview {
+  grid-area: preview;
   max-height: 65svh;
-  margin: 0 auto 16px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+}
+
+/* The page scales the stage, and all sizes in it are in Wall units. */
+.stage {
+  position: relative;
+  overflow: clip;
+  transform-origin: 0 0;
+  /* Unlike the rest of the dialog, so that a Note looks as it does on the Wall. */
+  text-align: left;
+  /* Without this, a drag or a long touch also selects text or opens a menu. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.stage-space {
+  margin: auto;
+}
+
+.stage .behind,
+.stage .toggles,
+.stage .frame,
+.stage .shade {
+  position: absolute;
+}
+
+.stage .shade {
+  inset: 0;
+  background: #0007;
+}
+
+.stage .frame {
+  cursor: grab;
+  transform-origin: 0 0;
+  outline: calc(3px / var(--zoom)) solid #fff;
+}
+
+.stage .frame:focus-visible {
+  outline: calc(5px / var(--zoom)) solid #1257ff;
+}
+
+/* A finger sees that it picked up the area, and can now move. */
+.stage.moving .frame {
+  outline-width: calc(6px / var(--zoom));
+}
+
+.stage.moving,
+.stage.moving * {
+  cursor: grabbing;
+}
+
+.toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline-width: calc(3px / var(--zoom));
+}
+
+.share-status {
+  min-height: 22px;
+  margin: 0 0 8px;
+}
+
+@media (width < 700px) {
+  .share-parts {
+    display: block;
+  }
+
+  .choices fieldset {
+    flex-flow: row wrap;
+    column-gap: 16px;
+  }
+
+  .preview {
+    max-height: 55svh;
+    margin: 8px 0;
+  }
+}
+
+.share .actions-part {
+  grid-area: actions;
 }
 
 .share .actions {
@@ -145,6 +293,35 @@ h1 {
   padding: 28px 20px 20px;
 }
 
+/* A square or a portrait. The sizes of its parts are in frame.ts. */
+.snapshot.framed {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.framed .snapshot-heading {
+  padding-top: 14px;
+}
+
+.framed .count {
+  margin-bottom: 0;
+}
+
+.framed .site-address {
+  padding-top: 7px;
+}
+
+.snapshot-window {
+  position: relative;
+  flex: none;
+  overflow: clip;
+}
+
+.snapshot-window .wall {
+  position: absolute;
+}
+
 .site-address {
   margin: 0;
   font-size: 14px;
@@ -157,12 +334,16 @@ h1 {
   transform-origin: 0 0;
 }
 
-.note {
+.note,
+.toggle {
   position: absolute;
-  display: flex;
-  flex-direction: column;
   width: 170px;
   height: 170px;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
   scroll-margin: 20px;
   padding: 20px 14px 10px;
   font-family: 'Gochi Hand', cursive;
@@ -187,6 +368,26 @@ h1 {
   margin-top: auto;
   padding-top: 7px;
   font-size: 15px;
+}
+
+/* They take the place of the name and the Detail. They fit on a Note of 140 units, and their size never changes. */
+.hidden-text i {
+  display: block;
+  width: 100px;
+  height: 10px;
+  margin-top: 9px;
+  background: #2b2119a0;
+  filter: blur(4px);
+}
+
+.hidden-text i:first-child {
+  width: 88px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.hidden-text i:last-child {
+  width: 68px;
 }
 
 .note[tabindex] {

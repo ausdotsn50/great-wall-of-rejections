@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { decode, downloadSnapshot, shareOfColor } from './picture'
 import { addRejection, reload, waitUntilSaved } from './saving'
+import { finger } from './touch'
 
 const WIDE = { width: 1280, height: 720 }
 const PHONE = { width: 390, height: 844 }
@@ -353,29 +354,6 @@ test('in "Read", a Note moves to a part of the Wall that was out of view, also p
   // The Wall never scrolls sideways past its own edge.
   expect(await wall.evaluate((area) => area.scrollWidth)).toBe(1200)
 })
-
-/** One finger on the screen. Unlike `tap`, these are real touches, so the browser scrolls if it wants to. */
-async function finger(page: Page) {
-  const session = await page.context().newCDPSession(page)
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', points: { x: number; y: number }[]) =>
-    session.send('Input.dispatchTouchEvent', { type, touchPoints: points })
-  let at = { x: 0, y: 0 }
-  return {
-    async press(point: { x: number; y: number }) {
-      at = point
-      await send('touchStart', [at])
-    },
-    async moveBy(x: number, y: number) {
-      const from = at
-      for (let step = 1; step <= 8; step++) {
-        at = { x: from.x + (x * step) / 8, y: from.y + (y * step) / 8 }
-        await send('touchMove', [at])
-      }
-    },
-    lift: () => send('touchEnd', []),
-    interrupt: () => send('touchCancel', []),
-  }
-}
 
 test.describe('with a real touch', () => {
   test.use({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true })

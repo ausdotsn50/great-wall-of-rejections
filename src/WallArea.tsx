@@ -78,7 +78,7 @@ export function WallArea({ wall, addedId, entryForm, selectedId, onSelect, movin
 }
 
 /** The width of an element in CSS pixels, before any pinch zoom. */
-function useWidth(ref: RefObject<HTMLElement | null>): number {
+export function useWidth(ref: RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(WALL_WIDTH)
   useLayoutEffect(() => {
     const element = ref.current!

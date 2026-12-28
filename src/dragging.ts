@@ -111,7 +111,8 @@ function listenForDrags(element: HTMLElement, surface: Element, handlers: () => 
       } else {
         // A slow tap. Browsers do not agree on whether a long touch makes a click, so this does it.
         handlers().onCancel()
-        element.click()
+        // What is under the finger can be a button inside the element.
+        ;(down.target as HTMLElement).click()
       }
     }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { contrast } from './contrast'
 import { averageColor, decode, downloadFromPreview, shareOfColor } from './picture'
 import { addRejection, reload, submitRejection, waitUntilSaved } from './saving'
 
@@ -188,18 +189,6 @@ test('picks and other changes in two tabs lose nothing', async ({
     expect(await lookOf(tab, 'Zenith')).toEqual({ color: 'rgb(255, 255, 255)', width: 230, height: 230 })
   }
 })
-
-/** The contrast of two CSS colors, as WCAG 2 defines it: from 1 to 21. */
-function contrast(a: string, b: string) {
-  const luminance = (color: string) => {
-    // A color with an alpha has another format, and then this fails.
-    const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)!.slice(1).map((channel) => Number(channel) / 255)
-    const [red, green, blue] = channels.map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
-    return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!
-  }
-  const [dark, light] = [luminance(a), luminance(b)].sort((one, other) => one - other)
-  return (light! + 0.05) / (dark! + 0.05)
-}
 
 test('the name, the Detail, and the date have enough contrast on every color', async ({ page }) => {
   expect(contrast('rgb(0, 0, 0)', 'rgb(255, 255, 255)')).toBe(21)

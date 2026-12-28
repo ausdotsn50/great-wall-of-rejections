@@ -36,7 +36,9 @@ const area = (page: Page) => page.getByRole('application', { name: 'Area of the 
 const size = (page: Page) => page.getByRole('slider', { name: 'Size of the area' })
 const shape = (page: Page, name: string) => page.getByRole('radio', { name })
 
+/** The text on a Note, and the title, the count, and the address on the cork. */
 const INK = '#2b2119'
+const INK_ON_CORK = '#1a110a'
 const YELLOW = '#ffe45c'
 const PINK = '#ff9ec4'
 
@@ -190,6 +192,7 @@ for (const { name, height } of [
       const below = { x: 0, y: 147 + 210, width: 1080, height: height - 147 - 210 - 51 }
       expect(shareOfColor(full, below, '#c8935a')).toBeGreaterThan(0.85)
       expect(shareOfColor(full, below, YELLOW) + shareOfColor(full, below, INK)).toBe(0)
+      expect(shareOfColor(full, below, INK_ON_CORK)).toBe(0)
 
       await share(page)
       await shape(page, name).check()
@@ -212,7 +215,7 @@ for (const { name, height } of [
           [text, `${size}px Rubik`] as const,
         )
         for (const picture of [full, part]) {
-          expect(Math.abs(boundsOfColor(picture, line, INK)!.width - ink)).toBeLessThan(6)
+          expect(Math.abs(boundsOfColor(picture, line, INK_ON_CORK)!.width - ink)).toBeLessThan(6)
         }
       }
     })

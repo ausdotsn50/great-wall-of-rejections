@@ -2,6 +2,9 @@ import { firstFreeSpace, insideEdges, type Position, type Space } from './placem
 
 export const WHO_LIMIT = 60
 export const DETAIL_LIMIT = 90
+export const TITLE_LIMIT = 60
+
+export const DEFAULT_TITLE = 'My wall of rejections'
 
 export type Rejection = {
   id: string
@@ -27,12 +30,18 @@ export type Placement = Space & {
 
 export type PlacedRejection = Rejection & Placement
 
+export type Background = 'cork' | 'brick' | 'chalkboard' | 'paper'
+
 export type Wall = {
   version: 1
   /** The stacking order: a later Note covers an earlier one. */
   rejections: PlacedRejection[]
   /** True after the first deletion. A Wall that is empty again is not new, see `isNew`. */
   hasDeletions?: true
+  /** Missing or empty until the person writes one, see `titleOf`. */
+  title?: string
+  /** Missing until the person picks one, see `backgroundOf`. */
+  background?: Background
 }
 
 /** Returns a new Wall and does not change the given one. The store can run it more than once, on different Walls. */
@@ -43,6 +52,26 @@ export const emptyWall: Wall = { version: 1, rejections: [] }
 /** True until the person adds the first Rejection. */
 export function isNew(wall: Wall): boolean {
   return wall.rejections.length === 0 && !wall.hasDeletions
+}
+
+export function titleOf(wall: Wall): string {
+  return wall.title || DEFAULT_TITLE
+}
+
+export function backgroundOf(wall: Wall): Background {
+  return wall.background ?? 'cork'
+}
+
+/** What a person can change in the Wall itself, apart from its Notes. */
+export type WallEdit = Pick<Wall, 'title' | 'background'>
+
+/** Give only the parts that the person changed, so that a change to another part in another tab stays. */
+export function editWall(edit: WallEdit): WallChange {
+  return (wall) => ({
+    ...wall,
+    title: edit.title?.trim() ?? wall.title,
+    background: edit.background ?? wall.background,
+  })
 }
 
 /**

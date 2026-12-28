@@ -13,6 +13,8 @@ body {
   min-height: 100vh;
   color: #2b2119;
   font: 16px/1.4 Rubik, system-ui, sans-serif;
+  /* A Snapshot uses it too. Otherwise the letters of Caveat have other shapes there than on the page. */
+  text-rendering: optimizeLegibility;
 }
 
 /* What lies directly on a background of the Wall, or on a white box, takes these colors. */
@@ -42,6 +44,20 @@ body,
   --focus: #a9c8ff;
   /* A light outline is hard to see on another Note, so it gets a dark edge. */
   --outline-gap: #1a110a;
+}
+
+/* The font of all text in handwriting on the Wall. The buttons beside the Wall keep one font. */
+:root,
+[data-handwriting='gochi-hand'] {
+  --handwriting: 'Gochi Hand', cursive;
+}
+
+[data-handwriting='patrick-hand'] {
+  --handwriting: 'Patrick Hand', cursive;
+}
+
+[data-handwriting='caveat'] {
+  --handwriting: 'Caveat', cursive;
 }
 
 /* The backgrounds of a Wall. A Snapshot can show an image, but not a CSS gradient. */
@@ -78,7 +94,7 @@ main {
 h1 {
   margin: 0;
   color: var(--on-wall);
-  font: 44px/1 'Gochi Hand', cursive;
+  font: 44px/1 var(--handwriting);
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -176,11 +192,12 @@ main > h1 {
   position: sticky;
   z-index: 1;
   top: 0;
-  display: flex;
+  display: grid;
+  grid-template: 'parts part close' / auto 1fr auto;
   align-items: end;
-  gap: 12px 20px;
+  gap: 10px 20px;
   max-width: 1200px;
-  /* On a phone, most of the window still shows the Wall. If there are more choices, the panel scrolls. */
+  /* Most of the window still shows the Wall. Each part fits in this height, so nothing is out of view. */
   max-height: 45svh;
   overflow: auto;
   margin: 0 auto 20px;
@@ -189,13 +206,72 @@ main > h1 {
   box-shadow: 0 4px 16px #0008;
 }
 
-/* The browser does not scroll a Note to a place behind the panel. */
-html:has(.customize) {
-  scroll-padding-top: 110px;
+.customize .parts {
+  grid-area: parts;
+  display: flex;
+}
+
+.customize .parts button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: inherit;
+  font: 20px/40px 'Gochi Hand', cursive;
+  cursor: pointer;
+}
+
+.customize .parts [aria-selected='true'] {
+  border-color: #2b2119;
+}
+
+.customize .part {
+  grid-area: part;
+  display: flex;
+  align-items: end;
+  gap: 10px 20px;
+}
+
+.sticker-choices {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(44px, 56px));
+  gap: 4px;
+}
+
+.sticker-choices button {
+  height: 48px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.sticker-choices button:hover {
+  background: #2b21191f;
+}
+
+.sticker-choices img {
+  display: block;
+  height: 44px;
+  margin: auto;
+}
+
+/* Only for screen readers. */
+.customize .news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.customize .close {
+  grid-area: close;
 }
 
 .customize .title-field {
-  flex: 1 1 260px;
+  flex: 1 1 200px;
 }
 
 .customize .pick {
@@ -206,13 +282,28 @@ html:has(.customize) {
   padding: 0 12px;
 }
 
+.pick label[data-handwriting] {
+  font: 24px/44px var(--handwriting);
+}
+
+@media (width < 1000px) {
+  .customize {
+    grid-template: 'parts close' 'part part' / 1fr auto;
+  }
+}
+
 @media (width < 700px) {
-  html:has(.customize) {
-    scroll-padding-top: min(220px, 45svh);
+  .customize .part {
+    flex-wrap: wrap;
   }
 
   .customize {
-    flex-wrap: wrap;
+    column-gap: 8px;
+  }
+
+  .customize .parts button {
+    padding: 0 5px;
+    white-space: nowrap;
   }
 
   .customize .title-field {
@@ -228,6 +319,19 @@ html:has(.customize) {
   .customize .pick label {
     padding: 0;
     white-space: nowrap;
+  }
+
+  .sticker-choices {
+    flex: 1;
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .customize .pick:has([data-handwriting]) {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .pick label[data-handwriting] {
+    font-size: 18px;
   }
 }
 
@@ -443,9 +547,11 @@ html:has(.customize) {
 .framed h1 {
   display: grid;
   align-content: safe center;
-  height: 50px;
+  /* The lines get 50px. Chromium also measures the box of the letters, which is higher than a line in some fonts. */
+  height: 62px;
+  padding-block: 6px;
   /* A little more space between two lines, and one line is still in the same place as on the page. */
-  margin-block: -3px;
+  margin-block: -9px;
   padding-inline: 20px;
   font-size: calc(44px * var(--text-scale, 1));
   line-height: 1.13;
@@ -483,6 +589,7 @@ html:has(.customize) {
 }
 
 .note,
+.sticker,
 .toggle {
   position: absolute;
 }
@@ -490,9 +597,11 @@ html:has(.customize) {
 .note {
   display: flex;
   flex-direction: column;
-  scroll-margin: 20px;
+  /* So that the browser does not scroll a Note to a place behind the "Customize" panel, which sets its height
+     here. A `scroll-padding` of the page also moves the page when a control of the panel gets the focus. */
+  scroll-margin: calc(20px + var(--panel-height, 0px)) 20px 20px;
   padding: 20px 14px 10px;
-  font-family: 'Gochi Hand', cursive;
+  font-family: var(--handwriting);
   overflow-wrap: anywhere;
   box-shadow: 0 10px 12px -5px #0006;
 }
@@ -516,6 +625,26 @@ html:has(.customize) {
   font-size: 15px;
 }
 
+/* Above the text: the padding of the Note is as high as the part that lies on the Note. */
+.attachment {
+  position: absolute;
+  top: -8px;
+  pointer-events: none;
+}
+
+.pin {
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 28px;
+}
+
+.tape {
+  left: calc(50% - 36px);
+  width: 72px;
+  height: 22px;
+  rotate: -3deg;
+}
+
 /* They take the place of the name and the Detail. They fit on a Note of 140 units, and their size never changes. */
 .hidden-text i {
   display: block;
@@ -536,7 +665,21 @@ html:has(.customize) {
   width: 68px;
 }
 
-.note[tabindex] {
+.sticker {
+  scroll-margin: calc(8px + var(--panel-height, 0px)) 8px 8px;
+  /* The empty corners of the box do not take a click that is meant for a Note. */
+  border-radius: 50%;
+}
+
+.sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.note[tabindex],
+.sticker[tabindex] {
   cursor: grab;
   /* Without this, a drag or a long touch also selects text or opens a menu. */
   -webkit-touch-callout: none;
@@ -544,10 +687,14 @@ html:has(.customize) {
   user-select: none;
 }
 
-/* In front of the other Notes until the drop. After it, the saved order says what is in front. */
-.note.moving {
+/* In front of everything on the Wall until the drop. After it, the saved order says what is in front. */
+.note.moving,
+.sticker.moving {
   z-index: 1;
   cursor: grabbing;
+}
+
+.note.moving {
   box-shadow: 0 24px 22px -6px #0007;
 }
 
@@ -578,7 +725,7 @@ html:has(.customize) {
   border-radius: 0;
   background: none;
   color: inherit;
-  font: 18px 'Gochi Hand', cursive;
+  font: 18px var(--handwriting);
 }
 
 .fields .who {
@@ -596,7 +743,7 @@ html:has(.customize) {
   border: 0;
   background: #2b2119;
   color: #fff;
-  font: 18px 'Gochi Hand', cursive;
+  font: 18px var(--handwriting);
   cursor: pointer;
 }
 
@@ -614,6 +761,11 @@ html:has(.customize) {
   padding: 14px;
   background: #fff;
   box-shadow: 0 4px 16px #0008;
+}
+
+/* Only "Delete", for a sticker. */
+.controls:not(:has(input)) {
+  width: 130px;
 }
 
 .controls input {

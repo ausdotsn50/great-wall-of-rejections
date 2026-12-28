@@ -391,6 +391,13 @@ test('the panel works with only a keyboard, and the focus goes in and comes back
   await customize(page).press('Enter')
   await expect(panel(page)).toBeFocused()
   await page.keyboard.press(tab)
+  await expect(panel(page).getByRole('tab', { name: 'Wall' })).toBeFocused()
+  for (const [key, name] of [['ArrowRight', 'Handwriting'], ['ArrowRight', 'Stickers'], ['ArrowRight', 'Wall']] as const) {
+    await page.keyboard.press(key)
+    await expect(panel(page).getByRole('tab', { name })).toBeFocused()
+    await expect(panel(page).getByRole('tabpanel')).toHaveAccessibleName(name)
+  }
+  await page.keyboard.press(tab)
   await expect(titleField(page)).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Never again')

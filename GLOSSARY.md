@@ -23,3 +23,7 @@ _Avoid_: Card, brick, letter, post
 **Detail**:
 The optional short text that a person adds to a **Rejection**, for example "5 interviews, then no".
 _Avoid_: Note, comment, description
+
+**Sticker**:
+A small built-in drawing that a person puts on a **Wall** as decoration. It does not belong to a **Note**, and it is not a **Rejection**.
+_Avoid_: Icon, emoji, badge

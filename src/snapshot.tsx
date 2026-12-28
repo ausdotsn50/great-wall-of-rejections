@@ -12,7 +12,8 @@ import {
 import { HiddenNote, Note } from './Note'
 import { loadFonts, paint } from './paint'
 import { WALL_WIDTH, wallHeight } from './placement'
-import { backgroundOf, titleOf, type Wall } from './wall'
+import { Sticker } from './Sticker'
+import { backgroundOf, handwritingOf, spacesOf, stickersOf, titleOf, type Wall } from './wall'
 import { WallHeading } from './WallHeading'
 
 /** Safari on phones makes no canvas with more pixels. */
@@ -35,13 +36,21 @@ type SheetProps = { wall: Wall; choice: SnapshotChoice }
 export function SnapshotSheet({ wall, choice }: SheetProps) {
   const { shape, frame, hidden } = choice
   const background = backgroundOf(wall)
-  const heading = <WallHeading title={titleOf(wall)} count={wall.rejections.length} hasFixedHeight={shape !== 'whole'} />
-  const notes = <SnapshotNotes wall={wall} hidden={hidden} />
+  const handwriting = handwritingOf(wall)
+  const heading = (
+    <WallHeading
+      title={titleOf(wall)}
+      count={wall.rejections.length}
+      handwriting={handwriting}
+      hasFixedHeight={shape !== 'whole'}
+    />
+  )
+  const notes = <SnapshotItems wall={wall} hidden={hidden} />
   const address = SITE_ADDRESS && <p className="site-address">{SITE_ADDRESS}</p>
-  const size = { width: WALL_WIDTH, height: wallHeight(wall.rejections) }
+  const size = { width: WALL_WIDTH, height: wallHeight(spacesOf(wall)) }
   if (shape === 'whole') {
     return (
-      <div className="snapshot" data-background={background}>
+      <div className="snapshot" data-background={background} data-handwriting={handwriting}>
         {heading}
         <div className="wall" style={size}>
           {notes}
@@ -55,6 +64,7 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
     <div
       className="snapshot framed"
       data-background={background}
+      data-handwriting={handwriting}
       style={{ width: PICTURE_WIDTH, height: PICTURE_HEIGHTS[shape] }}
     >
       <div className="snapshot-heading" style={{ height: HEADING_HEIGHT }}>
@@ -70,13 +80,21 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
   )
 }
 
-/** The Notes with the hidden text already replaced. */
-export function SnapshotNotes({ wall, hidden }: { wall: Wall; hidden: ReadonlySet<string> }) {
-  return wall.rejections.map((rejection) => {
-    const { id, date, x, y, size, tilt, color } = rejection
-    if (hidden.has(id)) return <HiddenNote key={id} date={date} x={x} y={y} size={size} tilt={tilt} color={color} />
-    return <Note key={id} rejection={rejection} />
-  })
+/** The Notes with the hidden text already replaced, and the stickers above them. */
+export function SnapshotItems({ wall, hidden }: { wall: Wall; hidden: ReadonlySet<string> }) {
+  return (
+    <>
+      {wall.rejections.map((rejection) => {
+        const { id, date, x, y, size, tilt, color, attachment } = rejection
+        const placement = { x, y, size, tilt, color, attachment }
+        if (hidden.has(id)) return <HiddenNote key={id} date={date} {...placement} />
+        return <Note key={id} rejection={rejection} handwriting={handwritingOf(wall)} />
+      })}
+      {stickersOf(wall).map((sticker) => (
+        <Sticker key={sticker.id} sticker={sticker} />
+      ))}
+    </>
+  )
 }
 
 /** Turns a Wall and the choice into a picture: a PNG file. Rejects if the browser cannot make it. */

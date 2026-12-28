@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs><g id="edge"><path d="M27 12 H45 C53 12 57 18 56 25 L55 32 C54 38 49 41 43 41 L41 56 C46 43 55 37 66 38 C78 39 83 48 90 54 V84 C74 90 48 90 26 86 C14 84 9 76 11 65 L18 36 C15 30 14 12 27 12Z"/></g></defs>
+  <use href="#edge" y="2" fill="#2b2119" stroke="#2b2119" stroke-width="14" opacity=".3"/>
+  <use href="#edge" fill="#fff" stroke="#fff" stroke-width="14"/>
+  <g fill="none" stroke="#2b2119" stroke-width="4">
+    <path d="M27 12 H45 C53 12 57 18 56 25 L55 32 C54 38 49 41 43 41 L41 56 C46 43 55 37 66 38 C78 39 83 48 90 54 V84 C74 90 48 90 26 86 C14 84 9 76 11 65 L18 36 C15 30 14 12 27 12Z" fill="#ffbe55"/>
+    <path d="M18 36 C22 41 32 42 43 41 M56 25 H38 C32 25 32 32 38 32 H46"/>
+    <path d="M41 56 C40 62 42 66 47 68 M76 50 C78 56 77 61 74 65"/>
+  </g>
+</svg>

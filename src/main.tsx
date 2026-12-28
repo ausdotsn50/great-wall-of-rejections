@@ -1,4 +1,7 @@
+// The browser loads only the fonts that the page shows, so a style that nobody picked costs nothing.
+import '@fontsource/caveat/400.css'
 import '@fontsource/gochi-hand/index.css'
+import '@fontsource/patrick-hand/index.css'
 import '@fontsource/rubik/400.css'
 import './styles.css'
 import { StrictMode } from 'react'

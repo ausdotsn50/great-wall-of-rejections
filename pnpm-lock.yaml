@@ -8,9 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/caveat':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/gochi-hand':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource/patrick-hand':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/rubik':
         specifier: ^6.0.0
         version: 6.0.0
@@ -175,8 +181,14 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
+  '@fontsource/caveat@6.0.1':
+    resolution: {integrity: sha512-0PrZRH4CLrUEo4xCzqQK8xIRxY+zl7ZrJiN4y117TvqEDR2ft2VmHoFgqaw0BoFvw/P8K0MeXi3gCcx9i2ubeA==}
+
   '@fontsource/gochi-hand@6.0.0':
     resolution: {integrity: sha512-djuXvNdjd4oGtrzz7lEWLciWpMmULS4K1yTkZUcU4YISfMraTaGgp/YwxZWWDt0VIAHM/PoPeY43sTI3NirzDw==}
+
+  '@fontsource/patrick-hand@6.0.1':
+    resolution: {integrity: sha512-fX4Jl/nSFeBYMEGUEw0uHLJVhXHcmM9LQvxda+6fWgYocOfjuoVIgQuHdp0u2ZWwQhB/3wNOiMEcxwZvaSnXoA==}
 
   '@fontsource/rubik@6.0.0':
     resolution: {integrity: sha512-8JiXJNVQnO4VYMlQIf8MP6mlexm9rT6MmrKojjO+xLRTjmTAxm6xBIRrQQrWoRT7WechtWUok5NbbzMZT06FvQ==}
@@ -1229,7 +1241,11 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@fontsource/caveat@6.0.1': {}
+
   '@fontsource/gochi-hand@6.0.0': {}
+
+  '@fontsource/patrick-hand@6.0.1': {}
 
   '@fontsource/rubik@6.0.0': {}
 

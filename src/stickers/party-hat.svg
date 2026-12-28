@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs><g id="edge"><path d="M50 22 L82 79 C68 91 32 91 18 79Z"/><circle cx="50" cy="19" r="10"/></g></defs>
+  <use href="#edge" y="2" fill="#2b2119" stroke="#2b2119" stroke-width="14" opacity=".3"/>
+  <use href="#edge" fill="#fff" stroke="#fff" stroke-width="14"/>
+  <g fill="none" stroke="#2b2119" stroke-width="4">
+    <path d="M50 22 L82 79 C68 91 32 91 18 79Z" fill="#b48be8"/>
+    <path d="M39.9 40 C45 46 56 46 60.1 40 L67.4 53 C58 61 42 61 32.6 53Z" fill="#ffd23f"/>
+    <path d="M25.3 66 C38 76 62 76 74.7 66 L82 79 C68 91 32 91 18 79Z" fill="#3fb8a6"/>
+    <circle cx="50" cy="19" r="10" fill="#f2545b"/>
+  </g>
+</svg>

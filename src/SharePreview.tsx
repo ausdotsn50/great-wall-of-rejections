@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardE
 import { flushSync } from 'react-dom'
 import { useDrag, type Distance } from './dragging'
 import { ADDRESS_HEIGHT, frameHeight, HEADING_HEIGHT, PICTURE_HEIGHTS, PICTURE_WIDTH, type Frame, type FrameShape } from './frame'
-import { ARROW_KEYS, place } from './Note'
+import { place } from './Note'
 import { NOTE_SIZES, WALL_WIDTH, wallHeight } from './placement'
-import { SnapshotNotes, SnapshotSheet, type SnapshotChoice } from './snapshot'
-import { backgroundOf, type PlacedRejection, type Wall } from './wall'
+import { SnapshotItems, SnapshotSheet, type SnapshotChoice } from './snapshot'
+import { backgroundOf, handwritingOf, spacesOf, type PlacedRejection, type Wall } from './wall'
 import { useWidth } from './WallArea'
+import { ARROW_KEYS } from './wallItem'
 
 /** How far an arrow key moves the frame, in Wall units. */
 const KEY_STEP = 20
@@ -94,6 +95,7 @@ export function SharePreview({ wall, choice, onFrameChange, onToggle }: Props) {
             ref={stage}
             className={isMoving ? 'stage moving' : 'stage'}
             data-background={backgroundOf(wall)}
+            data-handwriting={handwritingOf(wall)}
             style={{ width: STAGE_WIDTH, height, transform: `scale(${scale})` }}
           >
             {shape === 'whole' ? (
@@ -103,7 +105,7 @@ export function SharePreview({ wall, choice, onFrameChange, onToggle }: Props) {
             ) : (
               <>
                 <div aria-hidden className="behind" style={{ left: MARGIN, top }}>
-                  <SnapshotNotes wall={wall} hidden={hidden} />
+                  <SnapshotItems wall={wall} hidden={hidden} />
                 </div>
                 <div className="shade" />
                 <div
@@ -159,7 +161,7 @@ function framedStage(wall: Wall | null, shape: FrameShape, frame: Frame) {
   const top = MARGIN + HEADING_HEIGHT * largest
   const bottom = MARGIN + ADDRESS_HEIGHT * largest
   if (!wall) return { top, height: 2 * MARGIN + PICTURE_HEIGHTS[shape] * largest }
-  return { top, height: top + Math.max(wallHeight(wall.rejections), frame.y + frameHeight(shape, frame)) + bottom }
+  return { top, height: top + Math.max(wallHeight(spacesOf(wall)), frame.y + frameHeight(shape, frame)) + bottom }
 }
 
 /** True if the picture shows at least a part of the Note. */

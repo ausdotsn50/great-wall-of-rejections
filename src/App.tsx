@@ -2,25 +2,31 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, t
 import { flushSync } from 'react-dom'
 import { CustomizePanel } from './CustomizePanel'
 import { emptyDraft, EntryForm } from './EntryForm'
-import { useMovingNote } from './movingNote'
+import { useMovingItem } from './movingNote'
 import { NoteControls } from './NoteControls'
 import { ShareDialog } from './ShareDialog'
+import { StickerControls } from './StickerControls'
 import { UndoDeletion } from './UndoDeletion'
 import {
   addRejection,
+  addSticker,
   backgroundOf,
   DEFAULT_TITLE,
   deletionOf,
   editRejection,
   editWall,
+  emptyWall,
+  handwritingOf,
+  stickersOf,
   titleOf,
   type Deletion,
-  type PlacedRejection,
   type Rejection,
   type RejectionEdit,
+  type StickerKind,
   type Wall,
+  type WallItem,
 } from './wall'
-import { WallArea } from './WallArea'
+import { visiblePart, WallArea } from './WallArea'
 import { WallHeading } from './WallHeading'
 import type { WallProblem, WallStore } from './wallStore'
 
@@ -31,15 +37,15 @@ const PROBLEM_MESSAGES: Record<WallProblem, string> = {
     'Your saved Wall could not be opened. New Notes on this page are not saved.',
 }
 
-/** The selected Note, and what the person typed in its controls and did not save yet. */
+/** The selected Note or sticker, and what the person typed in the controls of the Note and did not save yet. */
 type Selection = { id: string; edit: RejectionEdit }
 
 /** The latest deletion, while "Undo" is possible. */
 type LatestDeletion = Deletion & {
-  /** Another one for each deletion, also of the same Note. */
+  /** Another one for each deletion, also of the same Note or sticker. */
   key: string
-  rejection: PlacedRejection
-  /** The Note that gets the focus if "Undo" goes away. */
+  item: WallItem
+  /** The Note or sticker that gets the focus if "Undo" goes away. */
   neighborId: string | undefined
 }
 
@@ -60,12 +66,15 @@ export function App({ store }: { store: WallStore }) {
     if (background) document.body.dataset.background = background
   }, [background])
 
-  const { moving, moves } = useMovingNote(store)
+  const handwriting = handwritingOf(wall ?? emptyWall)
+
+  const { moving, moves } = useMovingItem(store)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [deletion, setDeletion] = useState<LatestDeletion | null>(null)
   const selected = wall?.rejections.find(({ id }) => id === selection?.id)
-  // Another tab deleted the selected Note. If "Undo" there brings it back, it is not selected.
-  if (selection && !selected) setSelection(null)
+  const selectedSticker = wall && stickersOf(wall).find(({ id }) => id === selection?.id)
+  // Another tab deleted what is selected. If "Undo" there brings it back, it is not selected.
+  if (selection && !selected && !selectedSticker) setSelection(null)
 
   const select = useCallback((id: string) => {
     // A second click on the selected Note keeps what the person typed.
@@ -74,9 +83,17 @@ export function App({ store }: { store: WallStore }) {
 
   async function add(rejection: Rejection) {
     // "Undo" can still bring a Note back to its old place, so a new Note does not cover that place.
-    await store.change(addRejection(rejection, deletion ? [deletion.rejection] : []))
+    await store.change(addRejection(rejection, deletion && !('kind' in deletion.item) ? [deletion.item] : []))
     // Only now is the place final: another tab can add a Note at the same time.
     setAddedId(rejection.id)
+  }
+
+  async function stick(kind: StickerKind, panelBottom: number) {
+    const id = crypto.randomUUID()
+    const { part, isLargeEnough } = visiblePart(panelBottom)
+    await store.change(addSticker(id, kind, part))
+    // Otherwise the person sees the sticker already, and the page must not move.
+    if (!isLargeEnough) setAddedId(id)
   }
 
   function save({ id, edit }: Selection) {
@@ -84,27 +101,27 @@ export function App({ store }: { store: WallStore }) {
     setSelection(null)
   }
 
-  function remove(rejection: PlacedRejection) {
-    const rejections = wall!.rejections
-    const index = rejections.indexOf(rejection)
-    const latest = deletionOf(rejection.id)
+  function remove(item: WallItem) {
+    const items: WallItem[] = 'kind' in item ? stickersOf(wall!) : wall!.rejections
+    const index = items.indexOf(item)
+    const latest = deletionOf(item.id)
     void store.change(latest.remove)
     setSelection(null)
     setDeletion({
       ...latest,
       key: crypto.randomUUID(),
-      rejection,
-      neighborId: (rejections[index + 1] ?? rejections[index - 1])?.id,
+      item,
+      neighborId: (items[index + 1] ?? items[index - 1])?.id,
     })
   }
 
-  function undo({ undo, rejection }: LatestDeletion) {
-    // The Note must be on the page before it can get the focus.
+  function undo({ undo, item }: LatestDeletion) {
+    // It must be on the page before it can get the focus.
     flushSync(() => {
       void store.change(undo)
       setDeletion(null)
     })
-    focusNote(rejection.id)
+    focusItem(item.id)
   }
 
   function closePanel() {
@@ -138,12 +155,14 @@ export function App({ store }: { store: WallStore }) {
     // The browser tests wait for `data-saved` before they reload the page.
     <main
       data-saved={isSaved}
+      data-handwriting={handwriting}
       onPointerDownCapture={(event) => (pressed.current = event.target)}
       onClickCapture={closeControls}
     >
       <WallHeading
         title={wall ? titleOf(wall) : problem ? DEFAULT_TITLE : undefined}
         count={wall?.rejections.length}
+        handwriting={handwriting}
       />
       {wall && (
         <div className="wall-actions">
@@ -161,7 +180,12 @@ export function App({ store }: { store: WallStore }) {
         </div>
       )}
       {wall && isCustomizing && (
-        <CustomizePanel wall={wall} onEdit={(edit) => void store.change(editWall(edit))} onClose={closePanel} />
+        <CustomizePanel
+          wall={wall}
+          onEdit={(edit) => void store.change(editWall(edit))}
+          onStick={(kind, panelBottom) => void stick(kind, panelBottom)}
+          onClose={closePanel}
+        />
       )}
       {problem && (
         <p className="problem" role="alert">
@@ -173,7 +197,7 @@ export function App({ store }: { store: WallStore }) {
         wall={wall}
         addedId={addedId}
         entryForm={isWide && entryForm}
-        selectedId={selected?.id ?? null}
+        selectedId={selection?.id ?? null}
         onSelect={select}
         moving={moving}
         moves={moves}
@@ -181,9 +205,10 @@ export function App({ store }: { store: WallStore }) {
       {deletion && (
         <UndoDeletion
           key={deletion.key}
+          what={'kind' in deletion.item ? 'Sticker' : 'Note'}
           onUndo={() => undo(deletion)}
           onExpire={(hadFocus) => {
-            if (hadFocus) focusNote(deletion.neighborId, { preventScroll: true })
+            if (hadFocus) focusItem(deletion.neighborId, { preventScroll: true })
             setDeletion(null)
           }}
         />
@@ -197,12 +222,21 @@ export function App({ store }: { store: WallStore }) {
           onEdit={(edit) => setSelection({ ...selection, edit: { ...selection.edit, ...edit } })}
           onLookChange={(look) => void store.change(editRejection(selected.id, look))}
           onSave={() => {
-            focusNote(selected.id)
+            focusItem(selected.id)
             save(selection)
           }}
           onCancel={() => setSelection(null)}
           onDelete={() => remove(selected)}
-          onFocusLost={() => focusNote(undefined)}
+          onFocusLost={() => focusItem(undefined)}
+        />
+      )}
+      {selectedSticker && (
+        <StickerControls
+          key={selectedSticker.id}
+          sticker={selectedSticker}
+          onCancel={() => setSelection(null)}
+          onDelete={() => remove(selectedSticker)}
+          onFocusLost={() => focusItem(undefined)}
         />
       )}
       {sharedWall && <ShareDialog wall={sharedWall} onClose={() => setSharedWall(null)} />}
@@ -210,10 +244,10 @@ export function App({ store }: { store: WallStore }) {
   )
 }
 
-/** Moves the focus to a Note, or to the Wall if the Note is not there. */
-function focusNote(id: string | undefined, options?: FocusOptions) {
-  const note = id === undefined ? null : document.getElementById(id)
-  if (note) note.focus(options)
+/** Moves the focus to a Note or a sticker, or to the Wall if it is not there. */
+function focusItem(id: string | undefined, options?: FocusOptions) {
+  const item = id === undefined ? null : document.getElementById(id)
+  if (item) item.focus(options)
   else document.querySelector<HTMLElement>('.wall-area')?.focus({ preventScroll: true })
 }
 

@@ -68,8 +68,8 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
 /** The Notes with the hidden text already replaced. */
 export function SnapshotNotes({ wall, hidden }: { wall: Wall; hidden: ReadonlySet<string> }) {
   return wall.rejections.map((rejection) => {
-    const { id, date, x, y, tilt, color } = rejection
-    if (hidden.has(id)) return <HiddenNote key={id} date={date} x={x} y={y} tilt={tilt} color={color} />
+    const { id, date, x, y, size, tilt, color } = rejection
+    if (hidden.has(id)) return <HiddenNote key={id} date={date} x={x} y={y} size={size} tilt={tilt} color={color} />
     return <Note key={id} rejection={rejection} />
   })
 }

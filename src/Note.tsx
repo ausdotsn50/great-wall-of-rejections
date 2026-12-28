@@ -2,14 +2,16 @@ import { memo, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { formatDay } from './day'
 import { useDrag, type Distance } from './dragging'
 import type { NoteMoves } from './movingNote'
+import { NOTE_SIZES } from './placement'
 import { newPlacement, type NoteColor, type PlacedRejection, type Placement, type Rejection } from './wall'
 
-const COLORS: Record<NoteColor, string> = {
+export const COLORS: Record<NoteColor, string> = {
   yellow: '#ffe45c',
   pink: '#ff9ec4',
   green: '#8fe3c0',
   blue: '#8fd0ff',
   orange: '#ffb765',
+  white: '#ffffff',
 }
 
 /** How far an arrow key moves the selected Note, in Wall units. */
@@ -22,16 +24,16 @@ export const ARROW_KEYS: Partial<Record<string, Distance>> = {
   ArrowDown: { x: 0, y: 1 },
 }
 
-/** Where the Note hangs. */
-export function place({ x, y, tilt }: Placement) {
-  return { left: x, top: y, rotate: `${tilt}deg` }
+/** Where the Note hangs, and how large it is. */
+export function place({ x, y, size, tilt }: Placement) {
+  return { left: x, top: y, width: NOTE_SIZES[size], height: NOTE_SIZES[size], rotate: `${tilt}deg` }
 }
 
 function look(placement: Placement) {
   return { ...place(placement), background: COLORS[placement.color] }
 }
 
-/** All Notes have a fixed size, so a long text gets smaller until it fits. */
+/** The text does not change the size of a Note, so a long text gets smaller until it fits. */
 function fitText(note: HTMLElement) {
   const setScale = (percent: number) => note.style.setProperty('--text-scale', `${percent / 100}`)
   setScale(100)
@@ -82,7 +84,7 @@ export const Note = memo(function Note({ rejection, isSelected = false, onSelect
     // A font that arrives later changes the size of the text.
     document.fonts.addEventListener('loadingdone', fit)
     return () => document.fonts.removeEventListener('loadingdone', fit)
-  }, [rejection.who, rejection.detail])
+  }, [rejection.who, rejection.detail, rejection.size])
 
   return (
     <article

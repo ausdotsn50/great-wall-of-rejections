@@ -160,6 +160,7 @@ export function App({ store }: { store: WallStore }) {
           rejection={selected}
           edit={selection.edit}
           onEdit={(edit) => setSelection({ ...selection, edit: { ...selection.edit, ...edit } })}
+          onLookChange={(look) => void store.change(editRejection(selected.id, look))}
           onSave={() => {
             focusNote(selected.id)
             save(selection)

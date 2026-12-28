@@ -211,6 +211,41 @@ test.describe('compared with a screenshot of the page at twice its size', () => 
     }
   })
 
+  for (const { name, size } of [
+    { name: 'Small', size: 140 },
+    { name: 'Large', size: 230 },
+  ]) {
+    test(`a Note has the same picked look and the same longest text: ${name}`, async ({ page }) => {
+      await page.goto('/')
+      for (const [who, detail, color] of [
+        ['International '.repeat(5).slice(0, 60), 'Interviews and more '.repeat(5).slice(0, 90), 'White'],
+        ['W'.repeat(60), 'W'.repeat(90), 'Orange'],
+        ['拒'.repeat(60), '绝'.repeat(90), 'White'],
+      ] as const) {
+        await page.getByLabel('Detail (optional)').fill(detail)
+        await addRejection(page, who)
+        await page.getByRole('article').last().press('Enter')
+        for (const choice of [name, color]) await page.getByRole('radio', { name: choice, exact: true }).click()
+        await page.keyboard.press('Escape')
+      }
+      await page.getByRole('heading').click()
+      const { compare } = await takeBoth(page)
+      // The part that is inside the Note at any tilt.
+      const inside = size * 0.88
+      for (const note of await page.getByRole('article').all()) {
+        const box = (await note.boundingBox())!
+        expect(box.width).toBeGreaterThanOrEqual(size)
+        const difference = compare({
+          x: box.x + box.width / 2 - inside / 2,
+          y: box.y + box.height / 2 - inside / 2,
+          width: inside,
+          height: inside,
+        })
+        expect.soft(difference, (await note.getAttribute('aria-label'))!).toBeLessThan(LIMIT)
+      }
+    })
+  }
+
   test('the title and the total count are the same', async ({ page }) => {
     await page.goto('/')
     for (const who of ['Acme', 'Borealis']) await addRejection(page, who)

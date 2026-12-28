@@ -20,6 +20,12 @@ test('an edit cannot remove the name or the date, but it can remove the Detail',
   expect(edited.rejections[1]).toEqual({ ...threeNotes.rejections[1], detail: '' })
 })
 
+test('an edit of the color or the size keeps the text, the place, and the stacking order', () => {
+  const edited = run(threeNotes, editRejection('b', { color: 'white' }), editRejection('b', { size: 'large' }))
+  const [a, b, c] = threeNotes.rejections
+  expect(edited.rejections).toEqual([a, { ...b, color: 'white', size: 'large' }, c])
+})
+
 test('Undo brings back the same Note, in the same place and the same stacking order', () => {
   for (const id of ['a', 'b', 'c']) {
     const { remove, undo } = deletionOf(id)
@@ -49,6 +55,7 @@ test('Undo in two tabs brings the Note back once, and keeps a later edit', () =>
 test('a change to a Note that another tab deleted does nothing', () => {
   const deleted = run(threeNotes, deletionOf('b').remove)
   expect(run(deleted, editRejection('b', { who: 'Borealis' }))).toEqual(deleted)
+  expect(run(deleted, editRejection('b', { color: 'white', size: 'large' }))).toEqual(deleted)
   expect(run(deleted, deletionOf('b').remove)).toEqual(deleted)
 })
 

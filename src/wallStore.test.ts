@@ -35,7 +35,7 @@ test('a new store on the same browser loads the saved Wall', async () => {
   await second.sync()
 
   expect(second.getSnapshot()).toEqual({
-    wall: { version: 1, rejections: [{ ...acme, x: 224, y: 30, tilt: expect.any(Number), color: 'yellow' }] },
+    wall: { version: 1, rejections: [{ ...acme, x: 224, y: 30, size: 'medium', tilt: expect.any(Number), color: 'yellow' }] },
     problem: null,
     isSaved: true,
   })

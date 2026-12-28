@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { useDrag, type Distance } from './dragging'
 import { ADDRESS_HEIGHT, frameHeight, HEADING_HEIGHT, PICTURE_HEIGHTS, PICTURE_WIDTH, type Frame, type FrameShape } from './frame'
 import { ARROW_KEYS, place } from './Note'
-import { NOTE_SIZE, WALL_WIDTH, wallHeight } from './placement'
+import { NOTE_SIZES, WALL_WIDTH, wallHeight } from './placement'
 import { SnapshotNotes, SnapshotSheet, type SnapshotChoice } from './snapshot'
 import type { PlacedRejection, Wall } from './wall'
 import { useWidth } from './WallArea'
@@ -162,8 +162,9 @@ function framedStage(wall: Wall | null, shape: FrameShape, frame: Frame) {
 }
 
 /** True if the picture shows at least a part of the Note. */
-function isInFrame({ x, y }: PlacedRejection, shape: FrameShape, frame: Frame) {
-  const overlaps = (from: number, start: number, size: number) => from < start + size && from + NOTE_SIZE > start
+function isInFrame({ x, y, size }: PlacedRejection, shape: FrameShape, frame: Frame) {
+  const overlaps = (from: number, start: number, length: number) =>
+    from < start + length && from + NOTE_SIZES[size] > start
   return overlaps(x, frame.x, frame.width) && overlaps(y, frame.y, frameHeight(shape, frame))
 }
 

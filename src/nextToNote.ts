@@ -79,7 +79,8 @@ function moveNextTo(spot: NonNullable<ReturnType<typeof spotOf>>, element: HTMLE
     y = fitsBelow || !fitsAbove ? bottom + SPACE : top - SPACE - height
   }
   element.style.left = `${x}px`
-  element.style.top = `${y}px`
+  // At the end of the page, the browser cannot scroll to a part of a pixel.
+  element.style.top = `${Math.floor(y)}px`
 }
 
 /** If the space is too small, `low` wins. */

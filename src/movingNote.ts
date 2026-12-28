@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Distance } from './dragging'
-import { insideEdges, type Position } from './placement'
+import { insideEdges, type Position, type Space } from './placement'
 import { moveRejection, moveRejectionBy, type PlacedRejection, type Wall } from './wall'
 import type { WallStore } from './wallStore'
 
@@ -22,7 +22,7 @@ export type MovingNote = Position & {
    * The lowest place since the person picked it up. The Wall keeps space for it until the drop. If
    * the Wall got shorter during the drag, the page could scroll, and the Note would run away upward.
    */
-  lowest: Position
+  lowest: Space
 }
 
 /** Only the drop changes the saved Wall. Until then, the new place is only on this page. */
@@ -32,20 +32,20 @@ export function useMovingNote(store: WallStore) {
 
   const moves = useMemo<NoteMoves>(() => {
     const placeAfter = (distance: Distance): Position => {
-      const { x, y, tilt } = picked.current!
-      return insideEdges({ x: Math.round(x + distance.x), y: Math.round(y + distance.y) }, tilt)
+      const { x, y } = picked.current!
+      return insideEdges({ x: Math.round(x + distance.x), y: Math.round(y + distance.y) }, picked.current!)
     }
     return {
       pickUp(id) {
         picked.current = store.getSnapshot().wall!.rejections.find((rejection) => rejection.id === id)!
-        const { x, y } = picked.current
-        setMoving({ id, x, y, lowest: { x, y } })
+        const { x, y, size } = picked.current
+        setMoving({ id, x, y, lowest: { x, y, size } })
       },
       drag(distance) {
         const place = placeAfter(distance)
         setMoving((current) => {
           if (!current || (current.x === place.x && current.y === place.y)) return current
-          return { ...current, ...place, lowest: place.y > current.lowest.y ? place : current.lowest }
+          return { ...current, ...place, lowest: place.y > current.lowest.y ? { ...current.lowest, ...place } : current.lowest }
         })
       },
       drop(distance) {

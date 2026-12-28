@@ -1,4 +1,4 @@
-import { firstFreeSpace, insideEdges, type Position } from './placement'
+import { firstFreeSpace, insideEdges, type Position, type Space } from './placement'
 
 export const WHO_LIMIT = 60
 export const DETAIL_LIMIT = 90
@@ -15,10 +15,11 @@ export type Rejection = {
 /** The colors that a new Note gets, in turn. */
 const NEW_NOTE_COLORS = ['yellow', 'pink', 'green', 'blue', 'orange'] as const
 
-export type NoteColor = (typeof NEW_NOTE_COLORS)[number]
+/** White is only a choice of the person. */
+export type NoteColor = (typeof NEW_NOTE_COLORS)[number] | 'white'
 
 /** How the Note of a Rejection hangs on the Wall. */
-export type Placement = Position & {
+export type Placement = Space & {
   /** In degrees, clockwise. */
   tilt: number
   color: NoteColor
@@ -46,17 +47,20 @@ export function isNew(wall: Wall): boolean {
 
 /**
  * Chooses the place inside the change, so that it is free on the Wall that is saved at that moment.
- * The new Note also stays away from the positions in `keepFree`.
+ * The new Note also stays away from the places in `keepFree`.
  */
-export function addRejection(rejection: Rejection, keepFree: readonly Position[] = []): WallChange {
+export function addRejection(rejection: Rejection, keepFree: readonly Space[] = []): WallChange {
   return (wall) => ({
     ...wall,
     rejections: [...wall.rejections, { ...rejection, ...newPlacement(wall.rejections, keepFree) }],
   })
 }
 
+/** What a person can change in the look of a Note. */
+export type NoteLook = Pick<Placement, 'color' | 'size'>
+
 /** The parts of a Rejection that a person can change. A part that is not given stays as it is. */
-export type RejectionEdit = Partial<Omit<Rejection, 'id'>>
+export type RejectionEdit = Partial<Omit<Rejection, 'id'> & NoteLook>
 
 /**
  * Give only the parts that the person changed, so that a change to another part in another tab stays.
@@ -65,16 +69,19 @@ export type RejectionEdit = Partial<Omit<Rejection, 'id'>>
 export function editRejection(id: string, edit: RejectionEdit): WallChange {
   return (wall) => ({
     ...wall,
-    rejections: wall.rejections.map((rejection) =>
-      rejection.id === id
-        ? {
-            ...rejection,
-            who: edit.who?.trim() || rejection.who,
-            detail: edit.detail?.trim() ?? rejection.detail,
-            date: edit.date || rejection.date,
-          }
-        : rejection,
-    ),
+    rejections: wall.rejections.map((rejection) => {
+      if (rejection.id !== id) return rejection
+      const edited = {
+        ...rejection,
+        who: edit.who?.trim() || rejection.who,
+        detail: edit.detail?.trim() ?? rejection.detail,
+        date: edit.date || rejection.date,
+        color: edit.color ?? rejection.color,
+        size: edit.size ?? rejection.size,
+      }
+      // The top left corner stays in its place, except where a bigger Note does not fit there.
+      return { ...edited, ...insideEdges(edited, edited) }
+    }),
   })
 }
 
@@ -94,7 +101,7 @@ function moveToFront(id: string, target: (current: Position) => Position): WallC
     const moved = wall.rejections.find((rejection) => rejection.id === id)
     if (!moved) return wall
     const others = wall.rejections.filter((rejection) => rejection !== moved)
-    return { ...wall, rejections: [...others, { ...moved, ...insideEdges(target(moved), moved.tilt) }] }
+    return { ...wall, rejections: [...others, { ...moved, ...insideEdges(target(moved), moved) }] }
   }
 }
 
@@ -134,10 +141,11 @@ export function deletionOf(id: string): Deletion {
 /** Not random: a change can run more than once, and the Note must look the same each time. */
 export function newPlacement(
   rejections: readonly PlacedRejection[],
-  keepFree: readonly Position[] = [],
+  keepFree: readonly Space[] = [],
 ): Placement {
   const count = rejections.length
   return {
+    size: 'medium',
     ...firstFreeSpace([...rejections, ...keepFree]),
     tilt: (((count * 37) % 9) - 4) * 0.9,
     color: NEW_NOTE_COLORS[count % NEW_NOTE_COLORS.length]!,

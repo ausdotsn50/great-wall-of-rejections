@@ -18,7 +18,7 @@ export const PICTURE_SCALE = 1.5
 /** The part of the Wall that the window shows, in Wall units. Its height follows from the shape. */
 export type Frame = { x: number; y: number; width: number }
 
-/** One Note with some space around it. */
+/** One medium Note with some space around it. */
 export const MIN_FRAME_WIDTH = 240
 
 export const FULL_FRAME: Frame = { x: 0, y: 0, width: WALL_WIDTH }

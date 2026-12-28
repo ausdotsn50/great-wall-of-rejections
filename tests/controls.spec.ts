@@ -357,7 +357,7 @@ test('the controls stay beside their Note when the window gets another size, and
 })
 
 test('the controls are in front of "Undo", so a tap on "Delete" never brings back another Note', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 750 })
+  await page.setViewportSize({ width: 390, height: 850 })
   await openWall(page, 'Acme', 'Borealis')
   await deleteNote(page, 'Acme')
   await note(page, 'Borealis').click()

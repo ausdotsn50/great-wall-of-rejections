@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addRejection, deletionOf, editRejection, emptyWall, isNew, type Wall, type WallChange } from './wall'
+import { addRejection, addSticker, deletionOf, editRejection, emptyWall, isNew, moveItem, type Wall, type WallChange } from './wall'
 
 function run(wall: Wall, ...changes: WallChange[]) {
   return changes.reduce((result, change) => change(result), wall)
@@ -88,4 +88,29 @@ test('a new Note leaves the place of a deleted Note free if Undo is still possib
   const next = { id: 'd', who: 'Company d', detail: '', date: '2026-03-04' }
   expect(run(deleted, addRejection(next, [b!])).rejections.at(-1)).toMatchObject({ x: 806, y: 30 })
   expect(run(deleted, addRejection(next)).rejections.at(-1)).toMatchObject({ x: b!.x, y: b!.y })
+})
+
+/** Where the Notes and the stickers overlap. A medium Note is 170 units wide and high, and a sticker 110. */
+const covered = (wall: Wall) =>
+  wall.stickers!.flatMap((sticker) =>
+    wall.rejections.filter(
+      ({ x, y }) => x < sticker.x + 110 && sticker.x < x + 170 && y < sticker.y + 110 && sticker.y < y + 170,
+    ),
+  )
+
+test('a new Note stays away from stickers, but a person can put a sticker on a Note', () => {
+  const visible = { x: 0, y: 0, width: 1200, height: 700 }
+  const stick = (id: string, x: number, y: number): WallChange[] => [
+    addSticker(id, 'star', visible),
+    moveItem(id, { x, y }),
+  ]
+  const decorated = run(emptyWall, ...stick('s', 250, 60), ...stick('t', 700, 150), ...stick('u', 1090, 300))
+  const full = run(decorated, ...Array.from({ length: 30 }, (_, index) => add(`n${index}`)))
+  // The first place beside the entry form is under the sticker at 250, which ends at 360.
+  expect(full.rejections[0]).toMatchObject({ x: 384, y: 30 })
+  expect(covered(full)).toEqual([])
+
+  const onNote = run(threeNotes, ...stick('s', 250, 60))
+  expect(onNote.stickers).toMatchObject([{ x: 250, y: 60 }])
+  expect(covered(onNote)).toEqual([threeNotes.rejections[0]])
 })

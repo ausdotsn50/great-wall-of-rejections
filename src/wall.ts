@@ -3,6 +3,7 @@ import {
   insideEdges,
   spaceForSticker,
   type Area,
+  type Attachment,
   type Footprint,
   type NoteSize,
   type Position,
@@ -29,9 +30,6 @@ const NEW_NOTE_COLORS = ['yellow', 'pink', 'green', 'blue', 'orange'] as const
 
 /** White is only a choice of the person. */
 export type NoteColor = (typeof NEW_NOTE_COLORS)[number] | 'white'
-
-/** What holds a Note on the Wall, apart from its own glue. */
-export type Attachment = 'none' | 'pin' | 'tape'
 
 /** How the Note of a Rejection hangs on the Wall. */
 export type Placement = Position & {
@@ -112,13 +110,22 @@ export function stickersOf(wall: Wall): Sticker[] {
   return wall.stickers ?? []
 }
 
-export function footprintOf(item: WallItem): Footprint & Space {
-  return 'kind' in item ? { x: item.x, y: item.y, size: 'sticker', tilt: 0 } : item
+/** All Notes and stickers, in the stacking order. */
+export function itemsOf(wall: Wall): WallItem[] {
+  return [...wall.rejections, ...stickersOf(wall)]
 }
 
-/** The places of everything on the Wall, for its height. */
+export function isSticker(item: WallItem): item is Sticker {
+  return 'kind' in item
+}
+
+export function footprintOf(item: WallItem): Footprint & Space {
+  return isSticker(item) ? { x: item.x, y: item.y, size: 'sticker', tilt: 0 } : item
+}
+
+/** The places of everything on the Wall. */
 export function spacesOf(wall: Wall): Space[] {
-  return [...wall.rejections, ...stickersOf(wall)].map(footprintOf)
+  return itemsOf(wall).map(footprintOf)
 }
 
 export function handwritingOf(wall: Wall): Handwriting {
@@ -145,12 +152,12 @@ export function editWall(edit: WallEdit): WallChange {
 
 /**
  * Chooses the place inside the change, so that it is free on the Wall that is saved at that moment.
- * The new Note also stays away from the places in `keepFree`.
+ * The new Note also stays away from the places of the items in `keepFree`.
  */
-export function addRejection(rejection: Rejection, keepFree: readonly Space[] = []): WallChange {
+export function addRejection(rejection: Rejection, keepFree: readonly WallItem[] = []): WallChange {
   return (wall) => ({
     ...wall,
-    rejections: [...wall.rejections, { ...rejection, ...newPlacement(wall.rejections, keepFree) }],
+    rejections: [...wall.rejections, { ...rejection, ...newPlacement(wall, keepFree) }],
   })
 }
 
@@ -281,14 +288,11 @@ function insertion<Item extends WallItem>(before: Item[], index: number, list: L
 }
 
 /** Not random: a change can run more than once, and the Note must look the same each time. */
-export function newPlacement(
-  rejections: readonly PlacedRejection[],
-  keepFree: readonly Space[] = [],
-): Placement {
-  const count = rejections.length
+export function newPlacement(wall: Wall, keepFree: readonly WallItem[] = []): Placement {
+  const count = wall.rejections.length
   return {
     size: 'medium',
-    ...firstFreeSpace([...rejections, ...keepFree]),
+    ...firstFreeSpace([...spacesOf(wall), ...keepFree.map(footprintOf)]),
     tilt: (((count * 37) % 9) - 4) * 0.9,
     color: NEW_NOTE_COLORS[count % NEW_NOTE_COLORS.length]!,
   }

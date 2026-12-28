@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { downloadSnapshot } from './picture'
+import { openWall } from './notes'
 import { addRejection, reload, submitRejection, waitUntilSaved } from './saving'
 
 const notes = (page: Page) => page.getByRole('article')
@@ -7,12 +8,6 @@ const note = (page: Page, who: string) => page.getByRole('article', { name: who,
 const controls = (page: Page) => page.getByRole('group', { name: /^Change / })
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
 const field = (page: Page, name: 'Who said no?' | 'Detail (optional)' | 'Date') => controls(page).getByLabel(name)
-
-async function openWall(page: Page, ...names: string[]) {
-  await page.goto('/')
-  for (const who of names) await addRejection(page, who)
-  await expect(notes(page)).toHaveCount(names.length)
-}
 
 test('a click or Enter selects a Note and shows its controls, and Escape or a click elsewhere closes them', async ({
   page,
@@ -93,6 +88,63 @@ test('a click elsewhere keeps the changes, also for "Share", and Escape drops th
   await expect(note(page, 'Cobalt')).toBeVisible()
 })
 
+/** How often the page saved something since it opened. */
+const saves = (page: Page) => page.evaluate(() => (window as unknown as { saves: number }).saves)
+
+test('typed text is saved once when the person selects another Note or a sticker in any way, and never after Escape', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const counter = Object.assign(window, { saves: 0 }) as unknown as { saves: number }
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === 'wall') counter.saves++
+      return put.call(this, value, key)
+    }
+  })
+  await openWall(page, 'Acme', 'Borealis', 'Cobalt', 'Dunmore')
+  await page.getByRole('button', { name: 'Customize' }).click()
+  await page.getByRole('tab', { name: 'Stickers' }).click()
+  await page.getByRole('button', { name: 'Star', exact: true }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await waitUntilSaved(page)
+
+  const star = page.getByRole('button', { name: 'Star sticker' })
+  // To a place that the controls of the first Note do not cover. They cover Borealis.
+  const place = (await star.boundingBox())!
+  await page.mouse.move(place.x + 55, place.y + 55)
+  await page.mouse.down()
+  await page.mouse.move(1100, 450, { steps: 5 })
+  await page.mouse.up()
+  await waitUntilSaved(page)
+  for (const { way, select, selected } of [
+    { way: 'Enter on a Note', select: () => note(page, 'Dunmore').press('Enter'), selected: 'Dunmore' },
+    { way: 'click on a Note', select: () => note(page, 'Dunmore').click(), selected: 'Dunmore' },
+    { way: 'Enter on a sticker', select: () => star.press('Enter'), selected: 'Star sticker' },
+    { way: 'Space on a sticker', select: () => star.press('Space'), selected: 'Star sticker' },
+    { way: 'click on a sticker', select: () => star.click(), selected: 'Star sticker' },
+  ]) {
+    await notes(page).first().press('Enter')
+    await field(page, 'Who said no?').fill(way)
+    const before = await saves(page)
+    await select()
+    await expect(controls(page)).toHaveAccessibleName(`Change ${selected}`)
+    await expect(note(page, way)).toBeVisible()
+    await waitUntilSaved(page)
+    expect(await saves(page), way).toBe(before + 1)
+
+    await notes(page).first().press('Enter')
+    await field(page, 'Who said no?').fill('Dropped')
+    await page.keyboard.press('Escape')
+    await select()
+    await expect(controls(page)).toHaveAccessibleName(`Change ${selected}`)
+    await waitUntilSaved(page)
+    expect(await saves(page), `Escape, then ${way}`).toBe(before + 1)
+  }
+  await reload(page)
+  await expect(notes(page).locator('strong')).toHaveText(['click on a sticker', 'Borealis', 'Cobalt', 'Dunmore'])
+})
+
 test('selecting text with the mouse does not close the controls if the button goes up outside them', async ({ page }) => {
   await openWall(page, 'Acme')
   await note(page, 'Acme').click()
@@ -163,6 +215,17 @@ test('"Undo" shows for 10 seconds after the latest deletion, and brings back onl
   await page.clock.runFor(10_000)
   await expect(undo(page)).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Wall' })).toBeFocused()
+})
+
+test('"Undo" also brings back what the person typed just before the deletion', async ({ page }) => {
+  await openWall(page, 'Acme')
+  await note(page, 'Acme').click()
+  await field(page, 'Detail (optional)').fill('Never replied')
+  await controls(page).getByRole('button', { name: 'Delete' }).click()
+  await undo(page).click()
+  await expect(notes(page)).toHaveText([/^AcmeNever replied/])
+  await reload(page)
+  await expect(notes(page)).toHaveText([/^AcmeNever replied/])
 })
 
 test('the example Note does not come back after the last Note is deleted', async ({ page }) => {

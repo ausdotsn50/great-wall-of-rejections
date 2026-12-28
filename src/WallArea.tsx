@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ExampleNote, Note } from './Note'
-import { withMovingItem, type ItemMoves, type MovingItem } from './movingNote'
+import { withMovingItem, type ItemMoves, type MovingItem } from './movingItem'
 import { STICKER_SIZE, wallHeight, WALL_WIDTH, type Area } from './placement'
 import { Sticker } from './Sticker'
 import { handwritingOf, isNew, spacesOf, stickersOf, type Wall } from './wall'

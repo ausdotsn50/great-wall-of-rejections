@@ -17,8 +17,11 @@ export type Position = { x: number; y: number }
 /** The place that a Note or a sticker takes on the Wall. */
 export type Space = Position & { size: keyof typeof SIZES }
 
+/** What holds a Note on the Wall, apart from its own glue. */
+export type Attachment = 'none' | 'pin' | 'tape'
+
 /** What decides how much room a Note or a sticker needs at an edge. */
-export type Footprint = { size: Space['size']; tilt: number; attachment?: 'none' | 'pin' | 'tape' }
+export type Footprint = { size: Space['size']; tilt: number; attachment?: Attachment }
 
 /** Six medium Notes fill one row exactly: 2 × 30 + 6 × 170 + 5 × 24 = 1200. */
 const EDGE = 30
@@ -31,17 +34,18 @@ export const ENTRY_POSITION: Position = { x: EDGE, y: EDGE }
 const ENTRY: Space = { ...ENTRY_POSITION, size: 'medium' }
 
 /**
- * The first free space for a new Note, which is medium, from left to right and then down. The other Notes can be
- * anywhere on the Wall, so this looks for real gaps and not for free places in a grid.
+ * The first free space for a new Note, which is medium, from left to right and then down. The other Notes and
+ * the stickers can be anywhere on the Wall, so this looks for real gaps and not for free places in a grid.
  */
-export function firstFreeSpace(notes: readonly Space[]): Position {
-  const taken = [ENTRY, ...notes].sort((a, b) => a.x - b.x)
-  /** From the start of a Note to the first free place after it. */
+export function firstFreeSpace(spaces: readonly Space[]): Position {
+  const taken = [ENTRY, ...spaces].sort((a, b) => a.x - b.x)
+  /** From the start of a Note or a sticker to the first free place after it. */
   const step = (size: Space['size']) => SIZES[size] + GAP
   const added = step('medium')
   // The first free space touches the top edge or the bottom of something above it.
-  const rows = [EDGE, ...taken.map((other) => other.y + step(other.size))].filter((y) => y >= EDGE)
-  rows.sort((a, b) => a - b)
+  const bottoms = taken.map((other) => other.y + step(other.size)).filter((y) => y > EDGE)
+  // Many Notes end at the same height, and one look at each row is enough.
+  const rows = [EDGE, ...new Set(bottoms)].sort((a, b) => a - b)
 
   for (const y of rows) {
     let x = EDGE
@@ -52,7 +56,7 @@ export function firstFreeSpace(notes: readonly Space[]): Position {
     }
     if (x + NOTE_SIZES.medium <= WALL_WIDTH - EDGE) return { x, y }
   }
-  throw new Error('Unreachable: the space below the lowest Note is always free.')
+  throw new Error('Unreachable: the space below the lowest Note or sticker is always free.')
 }
 
 /**

@@ -83,7 +83,7 @@ body,
 
 main {
   position: relative;
-  /* A click anywhere on the page closes the controls of a Note. */
+  /* A click anywhere on the page closes the controls of a Note or a sticker. */
   min-height: 100vh;
   padding: 28px 20px 60px;
 }
@@ -243,7 +243,7 @@ main > h1 {
   }
 }
 
-/* In front of the Wall, but behind the controls of a Note and "Undo", which come later in the page. */
+/* In front of the Wall, but behind the controls of a Note or a sticker and "Undo", which come later in the page. */
 .customize {
   position: sticky;
   z-index: 1;

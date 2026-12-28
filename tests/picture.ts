@@ -25,6 +25,16 @@ export async function downloadFromPreview(page: Page) {
   return { name: file.suggestedFilename(), png }
 }
 
+/** Shares the Wall, and returns the pixels of the downloaded Snapshot. */
+export async function takeSnapshot(page: Page) {
+  return decode(page, (await downloadSnapshot(page)).png)
+}
+
+/** Returns the pixels of the Snapshot from an open preview, and closes the preview. */
+export async function takePicture(page: Page) {
+  return decode(page, (await downloadFromPreview(page)).png)
+}
+
 /** Decodes a PNG file with the browser. */
 export async function decode(page: Page, png: Buffer): Promise<Picture> {
   const { width, height, base64 } = await page.evaluate(async (source) => {

@@ -53,6 +53,20 @@ const centerOfNote = async (page: Page, who: string) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
+/** The Notes that a sticker overlaps, without the tilt of the Notes. */
+const covered = (page: Page) =>
+  wall(page).evaluate((element) => {
+    const sides = ({ offsetLeft: left, offsetTop: top, offsetWidth, offsetHeight }: HTMLElement) =>
+      ({ left, top, right: left + offsetWidth, bottom: top + offsetHeight })
+    const stickers = [...element.querySelectorAll<HTMLElement>('.sticker')].map(sides)
+    return [...element.querySelectorAll<HTMLElement>('article')]
+      .filter((one) => {
+        const note = sides(one)
+        return stickers.some(({ left, right, top, bottom }) => left < note.right && note.left < right && top < note.bottom && note.top < bottom)
+      })
+      .map((one) => one.ariaLabel)
+  })
+
 test('the person puts any of 12 stickers on the Wall, also one of them several times, and they stay', async ({ page }) => {
   await page.goto('/')
   await openStickers(page)
@@ -71,8 +85,9 @@ test('the person puts any of 12 stickers on the Wall, also one of them several t
   // They are no Rejections: the count and the example Note stay as they were.
   await expect(page.getByText('0 rejections')).toBeVisible()
   await expect(note(page, 'Example Note')).toBeVisible()
-  await addRejection(page, 'Acme')
-  expect(await note(page, 'Acme').evaluate((element: HTMLElement) => [element.offsetLeft, element.offsetTop])).toEqual([224, 30])
+  // A new Note stays away from them.
+  for (const who of ['Acme', 'Borealis', 'Cobalt']) await addRejection(page, who)
+  expect(await covered(page)).toEqual([])
 })
 
 /** True if a person sees the whole sticker, and nothing covers it. */
@@ -237,6 +252,26 @@ test('"Undo" shows for 10 seconds, and brings back only the latest deletion: a N
   await expect(undo(page)).toHaveCount(0)
   await choose(page, 'Star')
   expect(await placeOf(page, 'Star')).toEqual(place)
+})
+
+test('a new Note stays away from a sticker, also from a deleted one while "Undo" shows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await choose(page, 'Star')
+  await closePanel(page)
+  // Where the first Note goes on an empty Wall.
+  await dragTo(page, 'Star', await centerOfNote(page, 'Example Note'))
+  expect(await covered(page)).toEqual(['Example Note'])
+  await deleteItem(page, 'Star sticker')
+  await addRejection(page, 'Acme')
+  await undo(page).click()
+  await expect(stickers(page)).toHaveCount(1)
+  expect(await covered(page)).toEqual([])
+  await addRejection(page, 'Borealis')
+  expect(await covered(page)).toEqual([])
+  // The person can still put it on a Note.
+  await dragTo(page, 'Star', await centerOfNote(page, 'Borealis'))
+  expect(await covered(page)).toEqual(['Borealis'])
 })
 
 /** What is on top at a place of the Wall, in Wall units. */

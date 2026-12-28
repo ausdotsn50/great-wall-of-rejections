@@ -3,9 +3,9 @@ import { flushSync } from 'react-dom'
 import { Choices } from './Choices'
 import { ItemControls } from './ItemControls'
 import { COLORS } from './Note'
-import type { NoteSize } from './placement'
+import type { Attachment, NoteSize } from './placement'
 import { RejectionFields } from './RejectionFields'
-import { attachmentOf, type Attachment, type NoteColor, type NoteLook, type PlacedRejection, type RejectionEdit } from './wall'
+import { attachmentOf, type NoteColor, type NoteLook, type PlacedRejection, type RejectionEdit } from './wall'
 
 const COLOR_LABELS: Record<NoteColor, string> = {
   yellow: 'Yellow',

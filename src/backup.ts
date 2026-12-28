@@ -4,7 +4,7 @@ import {
   DETAIL_LIMIT,
   emptyWall,
   footprintOf,
-  stickersOf,
+  itemsOf,
   TITLE_LIMIT,
   WHO_LIMIT,
   type PlacedRejection,
@@ -176,7 +176,7 @@ const wallFields = whole<Wall>({
 /** Also checks what the parts have to do with each other. */
 function checkWall(data: unknown): Wall {
   const wall = wallFields(data)
-  const items = [...wall.rejections, ...stickersOf(wall)]
+  const items = itemsOf(wall)
   must(items.length <= ITEM_LIMIT)
   must(new Set(items.map((item) => item.id)).size === items.length)
   must(items.every((item) => isInsideEdges(item, footprintOf(item))))

@@ -45,7 +45,7 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
       hasFixedHeight={shape !== 'whole'}
     />
   )
-  const notes = <SnapshotItems wall={wall} hidden={hidden} />
+  const items = <SnapshotItems wall={wall} hidden={hidden} />
   const address = SITE_ADDRESS && <p className="site-address">{SITE_ADDRESS}</p>
   const size = { width: WALL_WIDTH, height: wallHeight(spacesOf(wall)) }
   if (shape === 'whole') {
@@ -53,7 +53,7 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
       <div className="snapshot" data-background={background} data-handwriting={handwriting}>
         {heading}
         <div className="wall" style={size}>
-          {notes}
+          {items}
         </div>
         {address}
       </div>
@@ -72,7 +72,7 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
       </div>
       <div className="snapshot-window" style={{ height: windowHeight(shape) }}>
         <div className="wall" style={{ ...size, left: -frame.x * scale, top: -frame.y * scale, scale }}>
-          {notes}
+          {items}
         </div>
       </div>
       {address}

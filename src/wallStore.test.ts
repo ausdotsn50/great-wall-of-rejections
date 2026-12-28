@@ -39,6 +39,7 @@ test('a new store on the same browser loads the saved Wall', async () => {
     wall: { version: 1, rejections: [{ ...acme, x: 224, y: 30, size: 'medium', tilt: expect.any(Number), color: 'yellow' }] },
     history: { added: 0, settled: 0, loads: 0 },
     problem: null,
+    isOpen: true,
     isSaved: true,
   })
   expect(names(second)).toEqual(['Acme'])
@@ -180,6 +181,34 @@ test('reports a Wall that it cannot open, and still shows new Rejections', async
   await store.change(addRejection(acme))
   expect(names(store)).toEqual(['Acme'])
   expect(store.getSnapshot().problem).toBe('not-opened')
+})
+
+test('says that the saved Wall is open only after it is read, and also when a later save fails', async () => {
+  const factory = new IDBFactory()
+  const first = createWallStore(factory)
+  await first.change(addRejection(acme))
+
+  const open = vi.spyOn(factory, 'open').mockImplementation(() => {
+    throw new DOMException('Internal error', 'UnknownError')
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const store = createWallStore(factory)
+  const added = store.change(addRejection({ ...acme, id: 'b', who: 'Borealis' }))
+  expect(names(store)).toEqual(['Borealis'])
+  expect(store.getSnapshot()).toMatchObject({ problem: null, isOpen: false })
+  await added
+  expect(store.getSnapshot()).toMatchObject({ problem: 'not-opened', isOpen: false })
+
+  open.mockRestore()
+  await store.sync()
+  expect(names(store)).toEqual(['Acme', 'Borealis'])
+  expect(store.getSnapshot()).toMatchObject({ problem: null, isOpen: true })
+
+  vi.spyOn(factory, 'open').mockImplementation(() => {
+    throw new DOMException('Internal error', 'UnknownError')
+  })
+  await store.sync()
+  expect(store.getSnapshot()).toMatchObject({ problem: 'not-saved', isOpen: true })
 })
 
 test('never overwrites a Wall that a newer version of the site saved', async () => {

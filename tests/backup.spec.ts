@@ -350,6 +350,64 @@ test('a backup of a Wall that could not be saved holds the Notes on the page', a
   expect(JSON.parse((await downloadBackup(page)).text).rejections).toMatchObject([{ who: 'Acme' }])
 })
 
+/** The browser cannot open the database in this tab while the session storage has `isBroken`. */
+const makeBreakable = (page: Page) =>
+  page.addInitScript(() => {
+    const { open } = IDBFactory.prototype
+    IDBFactory.prototype.open = function (name, version) {
+      if (sessionStorage.getItem('isBroken')) throw new DOMException('Internal error', 'UnknownError')
+      return open.call(this, name, version)
+    }
+  })
+
+test('no backup is possible until the saved Wall is open, and then the question counts all its Notes', async ({ page }) => {
+  await makeBreakable(page)
+  await page.goto('/')
+  await addNotes(page, 4)
+  const before = await savedWall(page)
+  await page.evaluate(() => sessionStorage.setItem('isBroken', 'yes'))
+  await reload(page)
+
+  // Ten Notes would also bring the reminder, which has another "Download backup".
+  for (let index = 1; index <= 10; index++) await submitRejection(page, `New ${index}`)
+  await expect(notes(page)).toHaveCount(10)
+  await expect(page.getByRole('alert')).toHaveText(
+    'Your saved Wall could not be opened. New Notes on this page are not saved. You cannot download or load a backup until your saved Wall opens.',
+  )
+  await expect(page.getByRole('button', { name: /backup/i })).toHaveCount(0)
+  await expect(reminder(page)).toHaveCount(0)
+
+  await page.evaluate(() => sessionStorage.removeItem('isBroken'))
+  expect(await savedWall(page)).toEqual(before)
+  await addRejection(page, 'New 11')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(notes(page)).toHaveCount(15)
+  await expect(reminder(page)).toBeVisible()
+  await pick(page, text([saved('Loaded')]))
+  await expect(question(page)).toContainText('It replaces 15 Notes')
+  await question(page).getByRole('button', { name: 'Cancel' }).click()
+  expect(JSON.parse((await downloadBackup(page)).text).rejections).toHaveLength(15)
+})
+
+test('typed text stays when the saved Wall opens late, also if that Wall came from a backup', async ({ page, context }) => {
+  await makeBreakable(page)
+  await page.goto('/')
+  await pick(page, text([saved('Loaded')]))
+  await expect(notes(page)).toHaveText([/Loaded/])
+  await page.evaluate(() => sessionStorage.setItem('isBroken', 'yes'))
+  await reload(page)
+  await submitRejection(page, 'Acme')
+  await note(page, 'Acme').press('Enter')
+  await controls(page).getByLabel('Who said no?').fill('Typed')
+
+  await page.evaluate(() => sessionStorage.removeItem('isBroken'))
+  const otherTab = await context.newPage()
+  await otherTab.goto('/')
+  await addRejection(otherTab, 'Borealis')
+  await expect(notes(page)).toHaveText([/Loaded/, /Borealis/, /Acme/])
+  await expect(controls(page).getByLabel('Who said no?')).toHaveValue('Typed')
+})
+
 test('a backup goes nowhere: no request leaves the page', async ({ page }) => {
   await page.goto('/')
   await addRejection(page, 'Acme')

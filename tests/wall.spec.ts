@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectTextFits, LONGEST } from './notes'
 import { addRejection, reload, submitRejection } from './saving'
 
 const who = (page: Page) => page.getByLabel('Who said no?')
@@ -163,30 +164,15 @@ test('a browser that blocks storage shows that new Notes are not saved', async (
   await expect(notes(page)).toHaveText([/Acme/])
 })
 
-for (const { text, name, note } of [
-  { text: 'wide letters', name: 'W'.repeat(60), note: 'W'.repeat(90) },
-  { text: 'words', name: 'International '.repeat(5).slice(0, 60), note: 'Interviews and more '.repeat(5).slice(0, 90) },
-  { text: 'Chinese characters', name: '拒'.repeat(60), note: '绝'.repeat(90) },
-]) {
-  test(`the longest name and Detail fit on a Note of the usual size: ${text}`, async ({ page }) => {
+for (const longest of LONGEST) {
+  test(`the longest name and Detail fit on a Note of the usual size: ${longest.text}`, async ({ page }) => {
     await page.goto('/')
-    await detail(page).fill(note)
-    await addRejection(page, name)
+    await detail(page).fill(longest.detail)
+    await addRejection(page, longest.who)
     await page.evaluate(() => document.fonts.ready)
-    await expect(async () => {
-      const size = await notes(page).evaluate((element: HTMLElement) => {
-        const lines = [...element.children] as HTMLElement[]
-        return {
-          width: element.offsetWidth,
-          height: element.offsetHeight,
-          textBottom: Math.max(...lines.map((line) => line.offsetTop + line.offsetHeight)),
-          textRight: Math.max(...lines.map((line) => line.offsetLeft + line.scrollWidth)),
-        }
-      })
-      expect(size).toMatchObject({ width: 170, height: 170 })
-      expect(size.textBottom).toBeLessThanOrEqual(170)
-      expect(size.textRight).toBeLessThanOrEqual(170)
-    }).toPass({ timeout: 3000 })
+    await expectTextFits(page, 170)
+    const size = await notes(page).evaluate(({ offsetWidth, offsetHeight }: HTMLElement) => [offsetWidth, offsetHeight])
+    expect(size).toEqual([170, 170])
   })
 }
 

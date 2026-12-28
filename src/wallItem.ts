@@ -1,6 +1,6 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { useDrag, type Distance } from './dragging'
-import type { ItemMoves } from './movingNote'
+import type { ItemMoves } from './movingItem'
 
 /** How far an arrow key moves the selected Note or sticker, in Wall units. */
 const KEY_STEP = 10

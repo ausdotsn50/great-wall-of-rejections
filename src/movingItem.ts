@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Distance } from './dragging'
 import { insideEdges, type Position, type Space } from './placement'
-import { footprintOf, moveItem, moveItemBy, stickersOf, type Wall, type WallItem } from './wall'
+import { footprintOf, itemsOf, moveItem, moveItemBy, stickersOf, type Wall, type WallItem } from './wall'
 import type { WallStore } from './wallStore'
 
 /** What a person can do to move a Note or a sticker. The functions stay the same between renders. */
@@ -38,7 +38,7 @@ export function useMovingItem(store: WallStore) {
     return {
       pickUp(id) {
         const wall = store.getSnapshot().wall!
-        picked.current = [...wall.rejections, ...stickersOf(wall)].find((item) => item.id === id)!
+        picked.current = itemsOf(wall).find((item) => item.id === id)!
         const { x, y, size } = footprintOf(picked.current)
         setMoving({ id, x, y, lowest: { x, y, size } })
       },

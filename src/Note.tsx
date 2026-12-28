@@ -4,7 +4,7 @@ import { useFittedText } from './fittedText'
 import pin from './pin.svg'
 import { NOTE_SIZES } from './placement'
 import tape from './tape.svg'
-import { attachmentOf, newPlacement, type Handwriting, type NoteColor, type PlacedRejection, type Placement, type Rejection } from './wall'
+import { attachmentOf, emptyWall, newPlacement, type Handwriting, type NoteColor, type PlacedRejection, type Placement, type Rejection } from './wall'
 import { classNames, useWallItem, type WallItemProps } from './wallItem'
 
 export const COLORS: Record<NoteColor, string> = {
@@ -73,12 +73,12 @@ export const HiddenNote = memo(function HiddenNote({ date, ...placement }: Place
 })
 
 /**
- * Shown until the person adds the first Rejection, where the first real Note will hang. It is not a Rejection, so it
- * is never saved or counted.
+ * Shown until the person adds the first Rejection, where the first real Note will hang if no sticker is there. It is
+ * not a Rejection, so it is never saved or counted.
  */
 export function ExampleNote() {
   return (
-    <article className="note example" style={look(newPlacement([]))} aria-label="Example Note">
+    <article className="note example" style={look(newPlacement(emptyWall))} aria-label="Example Note">
       <strong>Dream Job Inc.</strong>
       <span>5 interviews, then no</span>
       <small>Example</small>

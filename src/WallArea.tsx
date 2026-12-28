@@ -36,7 +36,7 @@ export function WallArea({ wall, addedId, entryForm }: Props) {
   return (
     <>
       {isTooWide && (
-        <button className="view-switch" onClick={() => setWantsToRead(!isReading)}>
+        <button className="button view-switch" onClick={() => setWantsToRead(!isReading)}>
           {isReading ? 'Fit' : 'Read'}
         </button>
       )}

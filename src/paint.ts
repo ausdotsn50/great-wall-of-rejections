@@ -6,7 +6,9 @@
  * It knows only the CSS that a Snapshot needs: `background-color`, one `background-image` that is a
  * tile with its own size, one outer `box-shadow`, `rotate` around the center, `scale` from the top left
  * corner, `overflow: clip`, `filter: blur()` on an element with only a background color, and text. It
- * paints in document order. If a Snapshot needs more, for example an `<img>` or `opacity`, add it here.
+ * also paints an `<img>`, stretched to its box. An SVG file needs a width and a height, or Safari
+ * cannot paint it. It paints in document order. If a Snapshot needs more, for example `opacity` or
+ * `object-fit`, add it here.
  */
 
 /** Loads each font that the text in `root` uses. A font that cannot load is also missing on the page. */
@@ -28,7 +30,7 @@ export async function loadFonts(root: Element): Promise<void> {
  */
 export async function paint(root: HTMLElement, scale: number): Promise<HTMLCanvasElement> {
   const elements = [root, ...root.querySelectorAll<HTMLElement>('*')]
-  const tiles = await loadTiles(elements)
+  const [tiles, images] = await Promise.all([loadTiles(elements), loadImages(elements)])
   const angles = new Map(elements.map((element) => [element, parseFloat(getComputedStyle(element).rotate)]))
   const scales = new Map(elements.map((element) => [element, parseFloat(getComputedStyle(element).scale)]))
   // The browser gives only the outer bounds of a rotated box, and rounds the text of a scaled one.
@@ -72,6 +74,8 @@ export async function paint(root: HTMLElement, scale: number): Promise<HTMLCanva
     context!.fillRect(box.x, box.y, box.width, box.height)
     const tile = tiles.get(style.backgroundImage)
     if (tile) paintTile(context!, tile, box, scale)
+    const image = element instanceof HTMLImageElement && images.get(element.src)
+    if (image) context!.drawImage(image, box.x, box.y, box.width, box.height)
     if (style.overflow === 'clip') {
       context!.beginPath()
       context!.rect(box.x, box.y, box.width, box.height)
@@ -98,6 +102,12 @@ async function loadTiles(elements: HTMLElement[]): Promise<Map<string, HTMLImage
     }),
   )
   return tiles
+}
+
+/** Loads the files of the `<img>` elements, by their address. The elements themselves can still be loading. */
+async function loadImages(elements: HTMLElement[]): Promise<Map<string, HTMLImageElement>> {
+  const urls = new Set(elements.flatMap((element) => (element instanceof HTMLImageElement ? [element.src] : [])))
+  return new Map(await Promise.all([...urls].map(async (url) => [url, await loadImage(url)] as const)))
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -165,6 +175,7 @@ function castShadow(context: CanvasRenderingContext2D, box: DOMRect, { color, x,
 
 function paintText(context: CanvasRenderingContext2D, node: Text, style: CSSStyleDeclaration) {
   context.font = fontOf(style)
+  context.textRendering = 'optimizeLegibility'
   context.fillStyle = style.color
   const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText('')
   for (const { text, x, top, height } of linesOf(node)) {

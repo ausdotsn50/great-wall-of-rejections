@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs><g id="edge"><path d="M50 11 L61.8 36 L89 39.5 L69 58.5 L74 86 L50 72.5 L26 86 L31 58.5 L11 39.5 L38.2 36Z"/></g></defs>
+  <use href="#edge" y="2" fill="#2b2119" stroke="#2b2119" stroke-width="14" opacity=".3"/>
+  <use href="#edge" fill="#fff" stroke="#fff" stroke-width="14"/>
+  <g fill="none" stroke="#2b2119" stroke-width="4">
+    <path d="M50 11 L61.8 36 L89 39.5 L69 58.5 L74 86 L50 72.5 L26 86 L31 58.5 L11 39.5 L38.2 36Z" fill="#ffd23f"/>
+    <path d="M28 45 L43 42.5 L48 31" stroke="#fff"/>
+  </g>
+</svg>

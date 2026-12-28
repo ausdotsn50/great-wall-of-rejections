@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs><g id="edge"><path d="M10 46 L90 12 L70 84 L48 66 L36 84 L31 57Z"/></g></defs>
+  <use href="#edge" y="2" fill="#2b2119" stroke="#2b2119" stroke-width="14" opacity=".3"/>
+  <use href="#edge" fill="#fff" stroke="#fff" stroke-width="14"/>
+  <g fill="none" stroke="#2b2119" stroke-width="4">
+    <path d="M10 46 L90 12 L70 84 L48 66 L36 84 L31 57Z" fill="#d9efff"/>
+    <path d="M90 12 L31 57 L36 84 L43 62Z" fill="#5bb0ee"/>
+    <path d="M90 12 L43 62 L48 66"/>
+  </g>
+</svg>

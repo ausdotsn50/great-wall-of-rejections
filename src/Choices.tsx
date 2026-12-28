@@ -1,4 +1,4 @@
-import type { Background } from './wall'
+import type { Background, Handwriting } from './wall'
 
 type Choice<Value extends string> = {
   value: Value
@@ -7,6 +7,8 @@ type Choice<Value extends string> = {
   color?: string
   /** Shows the label on this background of the Wall. */
   background?: Background
+  /** Shows the label in this handwriting. */
+  handwriting?: Handwriting
 }
 
 type Props<Value extends string> = {
@@ -26,6 +28,7 @@ export function Choices<Value extends string>({ name, choices, value, onPick }: 
           key={choice.value}
           style={{ background: choice.color }}
           data-background={choice.background}
+          data-handwriting={choice.handwriting}
           title={choice.color && choice.label}
         >
           <input

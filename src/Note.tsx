@@ -1,10 +1,11 @@
-import { memo, useRef, type KeyboardEvent } from 'react'
+import { memo, useRef } from 'react'
 import { formatDay } from './day'
-import { useDrag, type Distance } from './dragging'
 import { useFittedText } from './fittedText'
-import type { NoteMoves } from './movingNote'
+import pin from './pin.svg'
 import { NOTE_SIZES } from './placement'
-import { newPlacement, type NoteColor, type PlacedRejection, type Placement, type Rejection } from './wall'
+import tape from './tape.svg'
+import { attachmentOf, newPlacement, type Handwriting, type NoteColor, type PlacedRejection, type Placement, type Rejection } from './wall'
+import { classNames, useWallItem, type WallItemProps } from './wallItem'
 
 export const COLORS: Record<NoteColor, string> = {
   yellow: '#ffe45c',
@@ -15,72 +16,37 @@ export const COLORS: Record<NoteColor, string> = {
   white: '#ffffff',
 }
 
-/** How far an arrow key moves the selected Note, in Wall units. */
-const KEY_STEP = 10
-
-export const ARROW_KEYS: Partial<Record<string, Distance>> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-}
-
 /** Where the Note hangs, and how large it is. */
 export function place({ x, y, size, tilt }: Placement) {
   return { left: x, top: y, width: NOTE_SIZES[size], height: NOTE_SIZES[size], rotate: `${tilt}deg` }
+}
+
+const ATTACHMENTS = { pin, tape }
+
+/** The pin or the tape of a Note. It says nothing about the text, so a hidden Note shows it too. */
+function Attached({ to }: { to: Placement }) {
+  const kind = attachmentOf(to)
+  return kind === 'none' ? null : <img className={`attachment ${kind}`} src={ATTACHMENTS[kind]} alt="" />
 }
 
 function look(placement: Placement) {
   return { ...place(placement), background: COLORS[placement.color] }
 }
 
-type Props = {
+type Props = WallItemProps & {
   rejection: PlacedRejection
-  isSelected?: boolean
-  /** Without this, for example in a Snapshot, a person cannot select the Note. */
-  onSelect?: (id: string) => void
-  isMoving?: boolean
-  /** Without this, a person cannot move the Note. */
-  moves?: NoteMoves
+  /** The style of the text around the Note. The text must fit again when it changes. */
+  handwriting: Handwriting
 }
 
-export const Note = memo(function Note({ rejection, isSelected = false, onSelect, isMoving = false, moves }: Props) {
+export const Note = memo(function Note({ rejection, handwriting, ...props }: Props) {
   const note = useRef<HTMLElement>(null)
-  useDrag(
-    note,
-    '.wall',
-    moves && {
-      onPickUp: () => moves.pickUp(rejection.id),
-      onMove: moves.drag,
-      onDrop: moves.drop,
-      onCancel: moves.cancel,
-    },
-  )
-
-  useFittedText(note, `${rejection.size} ${rejection.who} ${rejection.detail}`)
+  const item = useWallItem(note, rejection.id, props)
+  useFittedText(note, `${handwriting} ${rejection.size} ${rejection.who} ${rejection.detail}`)
 
   return (
-    <article
-      ref={note}
-      className={['note', isSelected && 'selected', isMoving && 'moving'].filter(Boolean).join(' ')}
-      style={look(rejection)}
-      aria-label={rejection.who}
-      {...(onSelect && {
-        // Only on the Wall itself. A Snapshot shows the same Note a second time.
-        id: rejection.id,
-        tabIndex: 0,
-        'aria-description': isSelected ? 'Selected. Press an arrow key to move it, or Tab to change it.' : 'Press Enter to select it.',
-        onClick: () => onSelect(rejection.id),
-        onKeyDown: (event: KeyboardEvent) => {
-          if (event.key === 'Enter') onSelect(rejection.id)
-          const direction = ARROW_KEYS[event.key]
-          if (!direction || !moves || !isSelected || event.altKey || event.ctrlKey || event.metaKey) return
-          // Otherwise the page or the area of the Wall scrolls too.
-          event.preventDefault()
-          moves.step(rejection.id, { x: direction.x * KEY_STEP, y: direction.y * KEY_STEP })
-        },
-      })}
-    >
+    <article ref={note} className={classNames('note', props)} style={look(rejection)} aria-label={rejection.who} {...item}>
+      <Attached to={rejection} />
       <strong>{rejection.who}</strong>
       {rejection.detail && <span>{rejection.detail}</span>}
       <time dateTime={rejection.date}>{formatDay(rejection.date)}</time>
@@ -95,6 +61,7 @@ export const Note = memo(function Note({ rejection, isSelected = false, onSelect
 export const HiddenNote = memo(function HiddenNote({ date, ...placement }: Placement & Pick<Rejection, 'date'>) {
   return (
     <article className="note" style={look(placement)}>
+      <Attached to={placement} />
       <div className="hidden-text">
         <i />
         <i />

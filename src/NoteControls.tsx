@@ -1,11 +1,11 @@
-import { useEffect, useRef, type KeyboardEvent, type SubmitEvent } from 'react'
+import { useRef, type SubmitEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Choices } from './Choices'
-import { useNextToNote } from './nextToNote'
+import { ItemControls } from './ItemControls'
 import { COLORS } from './Note'
 import type { NoteSize } from './placement'
 import { RejectionFields } from './RejectionFields'
-import type { NoteColor, NoteLook, PlacedRejection, RejectionEdit } from './wall'
+import { attachmentOf, type Attachment, type NoteColor, type NoteLook, type PlacedRejection, type RejectionEdit } from './wall'
 
 const COLOR_LABELS: Record<NoteColor, string> = {
   yellow: 'Yellow',
@@ -28,6 +28,12 @@ const SIZE_CHOICES: { value: NoteSize; label: string }[] = [
   { value: 'large', label: 'Large' },
 ]
 
+const ATTACHMENT_CHOICES: { value: Attachment; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'pin', label: 'Pin' },
+  { value: 'tape', label: 'Tape' },
+]
+
 type Props = {
   rejection: PlacedRejection
   /** What the person changed in the fields and did not save yet. */
@@ -42,62 +48,10 @@ type Props = {
   onFocusLost: () => void
 }
 
-/**
- * The controls of the selected Note. They are next to the Note, but outside the Wall: the Wall can
- * be scaled down, and in "Read" its area cuts off what does not fit.
- */
+/** The controls of the selected Note. */
 export function NoteControls({ rejection, edit, onEdit, onLookChange, onSave, onCancel, onDelete, onFocusLost }: Props) {
-  const { id } = rejection
   const form = useRef<HTMLFormElement>(null)
   const whoInput = useRef<HTMLInputElement>(null)
-  useNextToNote(form, id)
-
-  useEffect(() => {
-    function closeOnEscape(event: globalThis.KeyboardEvent) {
-      // Escape can also cancel a character that is not finished, for example in Japanese.
-      if (event.key !== 'Escape' || event.isComposing) return
-      // If the person already moved on to another element, the focus stays there.
-      if (form.current!.contains(document.activeElement)) document.getElementById(id)?.focus()
-      onCancel()
-    }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [onCancel, id])
-
-  const focusLost = useRef(onFocusLost)
-  useEffect(() => {
-    focusLost.current = onFocusLost
-  })
-  useEffect(
-    () => () => {
-      // Runs after the Note and the controls left the page. A deletion on this page moves the focus itself.
-      const isFocusLost = !document.activeElement || document.activeElement === document.body
-      if (isFocusLost && !document.getElementById(id)) focusLost.current()
-    },
-    [id],
-  )
-
-  // The controls come just after their Note in the Tab order, although they are elsewhere in the page.
-  useEffect(() => {
-    const note = document.getElementById(id)
-    function enterControls(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Tab' || event.shiftKey) return
-      event.preventDefault()
-      whoInput.current?.focus()
-    }
-    note?.addEventListener('keydown', enterControls)
-    return () => note?.removeEventListener('keydown', enterControls)
-  }, [id])
-
-  function leaveControls(event: KeyboardEvent) {
-    if (event.key !== 'Tab') return
-    const isFirst = event.target === whoInput.current
-    const isLast = event.target === form.current?.querySelector('button:last-of-type')
-    if (event.shiftKey ? !isFirst : !isLast) return
-    // From the last control, the browser itself then moves on to what comes after the Note.
-    if (event.shiftKey) event.preventDefault()
-    document.getElementById(id)?.focus()
-  }
 
   function pick(look: Partial<NoteLook>) {
     // The controls follow a Note that gets another size, so they must be in their new place first.
@@ -112,23 +66,29 @@ export function NoteControls({ rejection, edit, onEdit, onLookChange, onSave, on
   }
 
   return (
-    <form
-      ref={form}
-      className="controls fields"
-      role="group"
-      aria-label={`Change ${rejection.who}`}
+    <ItemControls
+      form={form}
+      id={rejection.id}
+      label={`Change ${rejection.who}`}
       onSubmit={submit}
-      onKeyDown={leaveControls}
+      onCancel={onCancel}
+      onFocusLost={onFocusLost}
     >
       <RejectionFields value={{ ...rejection, ...edit }} onChange={onEdit} whoInput={whoInput} />
       <Choices name="Color" choices={COLOR_CHOICES} value={rejection.color} onPick={(color) => pick({ color })} />
       <Choices name="Size" choices={SIZE_CHOICES} value={rejection.size} onPick={(size) => pick({ size })} />
+      <Choices
+        name="Attach with"
+        choices={ATTACHMENT_CHOICES}
+        value={attachmentOf(rejection)}
+        onPick={(attachment) => pick({ attachment })}
+      />
       <div className="actions">
         <button className="button">Save</button>
         <button className="button" type="button" onClick={onDelete}>
           Delete
         </button>
       </div>
-    </form>
+    </ItemControls>
   )
 }

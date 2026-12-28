@@ -3,7 +3,7 @@ import { FULL_FRAME, MIN_FRAME_WIDTH, onWall, resized, type Frame } from './fram
 import { WALL_WIDTH, wallHeight } from './placement'
 import { SharePreview } from './SharePreview'
 import { drawSnapshot, type SnapshotChoice } from './snapshot'
-import type { Wall } from './wall'
+import { spacesOf, type Wall } from './wall'
 
 /** The picture is drawn when the choice stays the same for this many milliseconds, and not during a drag. */
 const DRAWING_DELAY = 200
@@ -39,7 +39,7 @@ export function ShareDialog({ wall, onClose }: Props) {
   function changeFrame(next: Frame) {
     setChoice((current) => {
       if (current.shape === 'whole') return current
-      const { x, y, width } = onWall(next, current.shape, wallHeight(wall.rejections))
+      const { x, y, width } = onWall(next, current.shape, wallHeight(spacesOf(wall)))
       const { frame } = current
       if (x === frame.x && y === frame.y && width === frame.width) return current
       return { ...current, frame: { x, y, width } }
@@ -50,7 +50,7 @@ export function ShareDialog({ wall, onClose }: Props) {
     setChoice((current) => ({
       ...current,
       shape,
-      frame: shape === 'whole' ? current.frame : onWall(current.frame, shape, wallHeight(wall.rejections)),
+      frame: shape === 'whole' ? current.frame : onWall(current.frame, shape, wallHeight(spacesOf(wall))),
     }))
   }
 

@@ -15,7 +15,9 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:browser"
   },
   "dependencies": {
+    "@fontsource/caveat": "^6.0.1",
     "@fontsource/gochi-hand": "^6.0.0",
+    "@fontsource/patrick-hand": "^6.0.1",
     "@fontsource/rubik": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

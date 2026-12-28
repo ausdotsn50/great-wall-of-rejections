@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs><g id="edge"><path d="M12 19 H88 C88 38 80 47 66 49 H34 C20 47 12 38 12 19Z"/><path d="M29 12 H71 V34 C71 50 62 58 50 58 C38 58 29 50 29 34Z"/><path d="M44 56 H56 V74 H44Z"/><path d="M31 73 H69 V88 H31Z"/></g></defs>
+  <use href="#edge" y="2" fill="#2b2119" stroke="#2b2119" stroke-width="14" opacity=".3"/>
+  <use href="#edge" fill="#fff" stroke="#fff" stroke-width="14"/>
+  <g fill="none" stroke="#2b2119" stroke-width="4">
+    <path d="M29 21 H14 C14 35 20 44 34 46 M71 21 H86 C86 35 80 44 66 46" stroke-width="12"/>
+    <path d="M29 21 H14 C14 35 20 44 34 46 M71 21 H86 C86 35 80 44 66 46" stroke="#ffd23f"/>
+    <path d="M44 56 H56 V74 H44Z" fill="#f0a830"/>
+    <path d="M29 12 H71 V34 C71 50 62 58 50 58 C38 58 29 50 29 34Z" fill="#ffd23f"/>
+    <path d="M31 73 H69 V88 H31Z" fill="#a5673f"/>
+    <path d="M38 21 V34" stroke="#fff"/>
+  </g>
+</svg>

@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { firstFreeSpace, NOTE_SIZES, type Space } from './placement'
+import { firstFreeSpace, NOTE_SIZES, type NoteSize, type Position } from './placement'
 
 test('the first Note goes to the right of the entry form', () => {
   expect(firstFreeSpace([])).toEqual({ x: 224, y: 30 })
 })
 
 function place(count: number) {
-  const notes: Space[] = []
+  const notes: (Position & { size: NoteSize })[] = []
   for (let index = 0; index < count; index++) notes.push({ ...firstFreeSpace(notes), size: 'medium' })
   return notes
 }
@@ -26,7 +26,7 @@ test('a new Note takes the gap that a removed Note left', () => {
 
 test('a new Note never overlaps Notes of any size that hang outside the usual rows', () => {
   // The last one is at the right edge of the Wall, and the first one is partly under the entry form.
-  const notes: Space[] = [
+  const notes: (Position & { size: NoteSize })[] = [
     { x: 95, y: 140, size: 'medium' },
     { x: 301, y: 77, size: 'small' },
     { x: 640, y: 5, size: 'large' },

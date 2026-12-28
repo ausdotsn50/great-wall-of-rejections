@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs><g id="edge" transform="translate(50 50) rotate(-38) scale(.88) translate(-50 -53)"><path d="M1 57 L19 45 H45 L39 52 L46 58 L40 64 L45 70 H19Z"/><g transform="rotate(16 56 45)"><path d="M56 32 H92 C97 32 99 35 99 39 V50 C99 54 97 57 92 57 H56 L61 51 L54 45 L60 39Z"/></g></g></defs>
+  <use href="#edge" y="2" fill="#2b2119" stroke="#2b2119" stroke-width="15.75" opacity=".3"/>
+  <use href="#edge" fill="#fff" stroke="#fff" stroke-width="15.75"/>
+  <g transform="translate(50 50) rotate(-38) scale(.88) translate(-50 -53)" fill="none" stroke="#2b2119" stroke-width="4.5">
+    <path d="M1 57 L19 45 H45 L39 52 L46 58 L40 64 L45 70 H19Z" fill="#ffd23f"/>
+    <path d="M1 57 L19 45 V70Z" fill="#f7dcb4"/>
+    <path d="M1 57 L8 52.5 V61.5Z" fill="#2b2119"/>
+    <g transform="rotate(16 56 45)"><path d="M56 32 H92 C97 32 99 35 99 39 V50 C99 54 97 57 92 57 H56 L61 51 L54 45 L60 39Z" fill="#ffd23f"/><path d="M84 32 H92 C97 32 99 35 99 39 V50 C99 54 97 57 92 57 H84Z" fill="#ff9ec4"/><path d="M76 32 H84 V57 H76Z" fill="#c9d2d8"/></g>
+  </g>
+</svg>

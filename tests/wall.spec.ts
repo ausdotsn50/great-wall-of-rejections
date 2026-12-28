@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addRejection, reload, submitRejection } from './saving'
 
 const who = (page: Page) => page.getByLabel('Who said no?')
 const detail = (page: Page) => page.getByLabel('Detail (optional)')
 const date = (page: Page) => page.getByLabel('Date')
 const notes = (page: Page) => page.getByRole('article')
 const exampleNote = (page: Page) => page.getByRole('article', { name: 'Example Note' })
-
-async function addRejection(page: Page, name: string) {
-  await who(page).fill(name)
-  await who(page).press('Enter')
-}
 
 test('a Rejection becomes a Note and is still there after a reload', async ({ page }) => {
   await page.goto('/')
@@ -21,8 +17,8 @@ test('a Rejection becomes a Note and is still there after a reload', async ({ pa
   await date(page).fill('2026-03-04')
   await date(page).press('Enter')
 
-  for (const reload of [false, true]) {
-    if (reload) await page.reload()
+  for (const isReloaded of [false, true]) {
+    if (isReloaded) await reload(page)
     await expect(notes(page)).toHaveCount(1)
     await expect(notes(page)).toContainText('Acme')
     await expect(notes(page)).toContainText('Never replied')
@@ -117,12 +113,12 @@ test('the first visit shows a faded example Note until the first real entry', as
   await expect(exampleNote(page)).toHaveCSS('opacity', /^0\.\d+$/)
   await expect(page.getByText('0 rejections')).toBeVisible()
 
-  await page.reload()
+  await reload(page)
   await expect(exampleNote(page)).toBeVisible()
 
   await addRejection(page, 'Acme')
   await expect(exampleNote(page)).toHaveCount(0)
-  await page.reload()
+  await reload(page)
   await expect(notes(page)).toHaveCount(1)
   await expect(exampleNote(page)).toHaveCount(0)
 })
@@ -137,7 +133,7 @@ test('a change in one tab appears in the other tab, and both keep all Notes', as
   await addRejection(otherTab, 'Borealis')
   await expect(notes(page)).toHaveText([/Acme/, /Borealis/])
 
-  await page.reload()
+  await reload(page)
   await expect(notes(page)).toHaveText([/Acme/, /Borealis/])
 })
 
@@ -150,7 +146,7 @@ test('a failed save shows that the Wall is not saved, and keeps the Note on the 
   await page.goto('/')
   await expect(exampleNote(page)).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await addRejection(page, 'Acme')
+  await submitRejection(page, 'Acme')
   await expect(page.getByRole('alert')).toContainText('Your Wall is not saved.')
   await expect(notes(page)).toHaveText([/Acme/])
 })
@@ -163,20 +159,36 @@ test('a browser that blocks storage shows that new Notes are not saved', async (
   })
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('not saved')
-  await addRejection(page, 'Acme')
+  await submitRejection(page, 'Acme')
   await expect(notes(page)).toHaveText([/Acme/])
 })
 
-test('the longest name and Detail fit on the Note', async ({ page }) => {
-  await page.goto('/')
-  await detail(page).fill('W'.repeat(90))
-  await addRejection(page, 'W'.repeat(60))
-  const overflow = await notes(page).evaluate((note) => [
-    note.scrollHeight - note.clientHeight,
-    note.scrollWidth - note.clientWidth,
-  ])
-  expect(overflow).toEqual([0, 0])
-})
+for (const { text, name, note } of [
+  { text: 'wide letters', name: 'W'.repeat(60), note: 'W'.repeat(90) },
+  { text: 'words', name: 'International '.repeat(5).slice(0, 60), note: 'Interviews and more '.repeat(5).slice(0, 90) },
+  { text: 'Chinese characters', name: '拒'.repeat(60), note: '绝'.repeat(90) },
+]) {
+  test(`the longest name and Detail fit on a Note of the usual size: ${text}`, async ({ page }) => {
+    await page.goto('/')
+    await detail(page).fill(note)
+    await addRejection(page, name)
+    await page.evaluate(() => document.fonts.ready)
+    await expect(async () => {
+      const size = await notes(page).evaluate((element: HTMLElement) => {
+        const lines = [...element.children] as HTMLElement[]
+        return {
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+          textBottom: Math.max(...lines.map((line) => line.offsetTop + line.offsetHeight)),
+          textRight: Math.max(...lines.map((line) => line.offsetLeft + line.scrollWidth)),
+        }
+      })
+      expect(size).toMatchObject({ width: 170, height: 170 })
+      expect(size.textBottom).toBeLessThanOrEqual(170)
+      expect(size.textRight).toBeLessThanOrEqual(170)
+    }).toPass({ timeout: 3000 })
+  })
+}
 
 test('the fonts load from the site itself, and no request goes to another domain', async ({ page, baseURL }) => {
   const requests: string[] = []

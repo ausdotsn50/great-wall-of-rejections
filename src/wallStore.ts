@@ -14,6 +14,8 @@ export type WallSnapshot = {
   /** What the page shows, with unsaved changes included. Null until the saved Wall is read. */
   wall: Wall | null
   problem: WallProblem | null
+  /** False while the page shows a change that is not in the database yet. */
+  isSaved: boolean
 }
 
 export type WallStore = ReturnType<typeof createWallStore>
@@ -28,12 +30,12 @@ export function createWallStore(factory: IDBFactory) {
   const listeners = new Set<() => void>()
   let saved: Wall | null = null
   let unsaved: WallChange[] = []
-  let snapshot: WallSnapshot = { wall: null, problem: null }
+  let snapshot: WallSnapshot = { wall: null, problem: null, isSaved: true }
   let lastSync = Promise.resolve()
 
   function publish(problem: WallProblem | null) {
     const wall = saved || unsaved.length ? applyAll(unsaved, saved ?? emptyWall) : null
-    snapshot = { wall, problem }
+    snapshot = { wall, problem, isSaved: unsaved.length === 0 }
     listeners.forEach((listener) => listener())
   }
 

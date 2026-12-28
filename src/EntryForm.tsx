@@ -1,13 +1,29 @@
 import { useRef, useState, type SubmitEvent } from 'react'
 import { today } from './day'
+import { ENTRY_POSITION } from './placement'
 import { DETAIL_LIMIT, WHO_LIMIT, type Rejection } from './wall'
 
-export function EntryForm({ onAdd }: { onAdd: (rejection: Rejection) => void }) {
-  const [who, setWho] = useState('')
-  const [detail, setDetail] = useState('')
-  const [currentDay, setCurrentDay] = useState(today)
+/** What the person typed in the form and did not add yet. */
+export type Draft = {
+  who: string
+  detail: string
   /** Null until the person picks a date. The form then shows the current day. */
-  const [pickedDate, setPickedDate] = useState<string | null>(null)
+  date: string | null
+}
+
+export const emptyDraft: Draft = { who: '', detail: '', date: null }
+
+type Props = {
+  draft: Draft
+  onDraftChange: (draft: Draft) => void
+  onAdd: (rejection: Rejection) => void
+  /** On the Wall the form is a blank note. Elsewhere it is a normal block. */
+  isOnWall: boolean
+}
+
+export function EntryForm({ draft, onDraftChange, onAdd, isOnWall }: Props) {
+  const { who, detail } = draft
+  const [currentDay, setCurrentDay] = useState(today)
   const whoInput = useRef<HTMLInputElement>(null)
 
   function submit(event: SubmitEvent) {
@@ -19,16 +35,19 @@ export function EntryForm({ onAdd }: { onAdd: (rejection: Rejection) => void }) 
       id: crypto.randomUUID(),
       who: who.trim(),
       detail: detail.trim(),
-      date: pickedDate || today(),
+      date: draft.date || today(),
     })
-    setWho('')
-    setDetail('')
-    setPickedDate(null)
+    onDraftChange(emptyDraft)
   }
 
   return (
     // The focus event also moves the date to the new day on a page that stays open overnight.
-    <form className="note entry" onSubmit={submit} onFocus={() => setCurrentDay(today())}>
+    <form
+      className={isOnWall ? 'note entry' : 'note entry above-wall'}
+      style={isOnWall ? { left: ENTRY_POSITION.x, top: ENTRY_POSITION.y } : undefined}
+      onSubmit={submit}
+      onFocus={() => setCurrentDay(today())}
+    >
       <input
         ref={whoInput}
         className="who"
@@ -38,7 +57,7 @@ export function EntryForm({ onAdd }: { onAdd: (rejection: Rejection) => void }) 
         required
         maxLength={WHO_LIMIT}
         value={who}
-        onChange={(event) => setWho(event.target.value)}
+        onChange={(event) => onDraftChange({ ...draft, who: event.target.value })}
       />
       <input
         aria-label="Detail (optional)"
@@ -46,14 +65,14 @@ export function EntryForm({ onAdd }: { onAdd: (rejection: Rejection) => void }) 
         autoComplete="off"
         maxLength={DETAIL_LIMIT}
         value={detail}
-        onChange={(event) => setDetail(event.target.value)}
+        onChange={(event) => onDraftChange({ ...draft, detail: event.target.value })}
       />
       <input
         aria-label="Date"
         type="date"
         max="9999-12-31"
-        value={pickedDate ?? currentDay}
-        onChange={(event) => setPickedDate(event.target.value)}
+        value={draft.date ?? currentDay}
+        onChange={(event) => onDraftChange({ ...draft, date: event.target.value })}
       />
       <button>Stick it</button>
     </form>

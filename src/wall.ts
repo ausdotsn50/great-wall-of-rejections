@@ -1,4 +1,4 @@
-import { firstFreeSpace, type Position } from './placement'
+import { firstFreeSpace, insideEdges, type Position } from './placement'
 
 export const WHO_LIMIT = 60
 export const DETAIL_LIMIT = 90
@@ -76,6 +76,26 @@ export function editRejection(id: string, edit: RejectionEdit): WallChange {
         : rejection,
     ),
   })
+}
+
+/** Moves a Note as near to the position as the edges allow, and brings it to the front. */
+export function moveRejection(id: string, position: Position): WallChange {
+  return moveToFront(id, () => position)
+}
+
+/** Like `moveRejection`, from the saved position at that moment. So moves in two tabs add up. */
+export function moveRejectionBy(id: string, distance: Position): WallChange {
+  return moveToFront(id, ({ x, y }) => ({ x: x + distance.x, y: y + distance.y }))
+}
+
+/** If the Rejection is deleted in the meantime, the move does not bring it back. */
+function moveToFront(id: string, target: (current: Position) => Position): WallChange {
+  return (wall) => {
+    const moved = wall.rejections.find((rejection) => rejection.id === id)
+    if (!moved) return wall
+    const others = wall.rejections.filter((rejection) => rejection !== moved)
+    return { ...wall, rejections: [...others, { ...moved, ...insideEdges(target(moved), moved.tilt) }] }
+  }
 }
 
 /** A deletion of one Rejection, and the change that brings it back. */

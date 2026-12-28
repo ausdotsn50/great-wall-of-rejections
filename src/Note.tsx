@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { formatDay } from './day'
 import { useDrag, type Distance } from './dragging'
 import type { NoteMoves } from './movingNote'
-import { newPlacement, type NoteColor, type PlacedRejection, type Placement } from './wall'
+import { newPlacement, type NoteColor, type PlacedRejection, type Placement, type Rejection } from './wall'
 
 const COLORS: Record<NoteColor, string> = {
   yellow: '#ffe45c',
@@ -15,15 +15,20 @@ const COLORS: Record<NoteColor, string> = {
 /** How far an arrow key moves the selected Note, in Wall units. */
 const KEY_STEP = 10
 
-const ARROW_KEYS: Partial<Record<string, Distance>> = {
+export const ARROW_KEYS: Partial<Record<string, Distance>> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 }
 
-function look({ x, y, tilt, color }: Placement) {
-  return { left: x, top: y, rotate: `${tilt}deg`, background: COLORS[color] }
+/** Where the Note hangs. */
+export function place({ x, y, tilt }: Placement) {
+  return { left: x, top: y, rotate: `${tilt}deg` }
+}
+
+function look(placement: Placement) {
+  return { ...place(placement), background: COLORS[placement.color] }
 }
 
 /** All Notes have a fixed size, so a long text gets smaller until it fits. */
@@ -82,11 +87,12 @@ export const Note = memo(function Note({ rejection, isSelected = false, onSelect
   return (
     <article
       ref={note}
-      id={rejection.id}
       className={['note', isSelected && 'selected', isMoving && 'moving'].filter(Boolean).join(' ')}
       style={look(rejection)}
       aria-label={rejection.who}
       {...(onSelect && {
+        // Only on the Wall itself. A Snapshot shows the same Note a second time.
+        id: rejection.id,
         tabIndex: 0,
         'aria-description': isSelected ? 'Selected. Press an arrow key to move it, or Tab to change it.' : 'Press Enter to select it.',
         onClick: () => onSelect(rejection.id),
@@ -103,6 +109,23 @@ export const Note = memo(function Note({ rejection, isSelected = false, onSelect
       <strong>{rejection.who}</strong>
       {rejection.detail && <span>{rejection.detail}</span>}
       <time dateTime={rejection.date}>{formatDay(rejection.date)}</time>
+    </article>
+  )
+})
+
+/**
+ * A Note in a Snapshot whose text is hidden. It gets no name and no Detail at all, so nothing in the
+ * picture can depend on them. The shapes are the same on every Note.
+ */
+export const HiddenNote = memo(function HiddenNote({ date, ...placement }: Placement & Pick<Rejection, 'date'>) {
+  return (
+    <article className="note" style={look(placement)}>
+      <div className="hidden-text">
+        <i />
+        <i />
+        <i />
+      </div>
+      <time dateTime={date}>{formatDay(date)}</time>
     </article>
   )
 })

@@ -15,7 +15,7 @@ export async function downloadSnapshot(page: Page) {
 
 /** Downloads the Snapshot from an open preview, closes the preview, and returns the file. */
 export async function downloadFromPreview(page: Page) {
-  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Download' })).toHaveAttribute('href')
   const download = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Download' }).click()
   const file = await download

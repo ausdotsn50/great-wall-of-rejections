@@ -28,6 +28,8 @@ export function scrollAtEdge(element: Element, start: Point, pointer: Point, mil
   const page = document.scrollingElement!
   for (let area = element.parentElement; area && area !== page; area = area.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(area).overflowY)) scroll(area, area.getBoundingClientRect())
+    // The page behind a dialog must not move.
+    if (area instanceof HTMLDialogElement) return
   }
   scroll(page, new DOMRect(0, 0, page.clientWidth, page.clientHeight))
 }

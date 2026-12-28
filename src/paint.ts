@@ -4,8 +4,9 @@
  * elements and their CSS. The canvas uses the fonts of the page, so no font can arrive too late.
  *
  * It knows only the CSS that a Snapshot needs: `background-color`, one `background-image` that is a
- * tile with its own size, one outer `box-shadow`, `rotate` around the center, and text. It paints in
- * document order. If a Snapshot needs more, for example an `<img>` or `opacity`, add it here.
+ * tile with its own size, one outer `box-shadow`, `rotate` around the center, `scale` from the top left
+ * corner, `overflow: clip`, `filter: blur()` on an element with only a background color, and text. It
+ * paints in document order. If a Snapshot needs more, for example an `<img>` or `opacity`, add it here.
  */
 
 /** Loads each font that the text in `root` uses. A font that cannot load is also missing on the page. */
@@ -22,15 +23,16 @@ export async function loadFonts(root: Element): Promise<void> {
 }
 
 /**
- * Paints `root` on a new canvas at `scale` pixels per CSS pixel. It removes the rotation of the
- * elements to measure them, so `root` must be a copy that is thrown away.
+ * Paints `root` on a new canvas at `scale` pixels per CSS pixel. It removes the rotation and scale of
+ * the elements to measure them, so `root` must be a copy that is thrown away.
  */
 export async function paint(root: HTMLElement, scale: number): Promise<HTMLCanvasElement> {
   const elements = [root, ...root.querySelectorAll<HTMLElement>('*')]
   const tiles = await loadTiles(elements)
   const angles = new Map(elements.map((element) => [element, parseFloat(getComputedStyle(element).rotate)]))
-  // The browser gives only the outer bounds of a rotated box.
-  for (const element of elements) element.style.rotate = 'none'
+  const scales = new Map(elements.map((element) => [element, parseFloat(getComputedStyle(element).scale)]))
+  // The browser gives only the outer bounds of a rotated box, and rounds the text of a scaled one.
+  for (const element of elements) element.style.rotate = element.style.scale = 'none'
 
   const origin = root.getBoundingClientRect()
   const canvas = document.createElement('canvas')
@@ -54,11 +56,27 @@ export async function paint(root: HTMLElement, scale: number): Promise<HTMLCanva
       context!.rotate((angle * Math.PI) / 180)
       context!.translate(-x, -y)
     }
+    const zoom = scales.get(element)
+    if (zoom) {
+      context!.translate(box.x, box.y)
+      context!.scale(zoom, zoom)
+      context!.translate(-box.x, -box.y)
+    }
+    if (style.filter !== 'none') {
+      paintBlurred(context!, style, box)
+      context!.restore()
+      return
+    }
     paintShadow(context!, style, box)
     context!.fillStyle = style.backgroundColor
     context!.fillRect(box.x, box.y, box.width, box.height)
     const tile = tiles.get(style.backgroundImage)
     if (tile) paintTile(context!, tile, box, scale)
+    if (style.overflow === 'clip') {
+      context!.beginPath()
+      context!.rect(box.x, box.y, box.width, box.height)
+      context!.clip()
+    }
     for (const child of element.childNodes) {
       if (child instanceof Text) paintText(context!, child, style)
       else if (child instanceof HTMLElement) paintElement(child)
@@ -114,16 +132,34 @@ function paintShadow(context: CanvasRenderingContext2D, style: CSSStyleDeclarati
   if (!parts) throw new Error(`A picture cannot show this shadow: ${style.boxShadow}`)
   const [x, y, blur, spread] = parts.slice(2).map(Number) as [number, number, number, number]
 
+  const caster = new DOMRect(box.x - spread, box.y - spread, box.width + 2 * spread, box.height + 2 * spread)
+  castShadow(context, caster, { color: parts[1]!, x, y, blur })
+}
+
+/** Safari has no filters on a canvas, but a shadow with no offset is the same as a blurred box. */
+function paintBlurred(context: CanvasRenderingContext2D, style: CSSStyleDeclaration, box: DOMRect) {
+  const radius = /^blur\((\S+)px\)$/.exec(style.filter)?.[1]
+  if (!radius) throw new Error(`A picture cannot show this filter: ${style.filter}`)
+  // A filter gives the standard deviation, and a shadow gives twice as much.
+  castShadow(context, box, { color: style.backgroundColor, x: 0, y: 0, blur: 2 * Number(radius) })
+}
+
+type Shadow = { color: string; x: number; y: number; blur: number }
+
+/** Paints only the shadow of the box, and not the box itself. */
+function castShadow(context: CanvasRenderingContext2D, box: DOMRect, { color, x, y, blur }: Shadow) {
   context.save()
+  const { a, b, c, d, e, f } = context.getTransform()
+  // The box is this far to the left of the picture, and its shadow comes back by the same way.
+  const away = 2 * (context.canvas.width + context.canvas.height)
+  context.setTransform(a, b, c, d, e - away, f)
   // A canvas does not scale or rotate a shadow with the shape, but CSS does.
-  const { a, b, c, d } = context.getTransform()
-  context.shadowColor = parts[1]!
-  context.shadowOffsetX = a * x + c * y
+  context.shadowColor = color
+  context.shadowOffsetX = a * x + c * y + away
   context.shadowOffsetY = b * x + d * y
   context.shadowBlur = blur * Math.hypot(a, b)
-  // The shape that casts the shadow. The background of the element covers it.
   context.fillStyle = '#000'
-  context.fillRect(box.x - spread, box.y - spread, box.width + 2 * spread, box.height + 2 * spread)
+  context.fillRect(box.x, box.y, box.width, box.height)
   context.restore()
 }
 

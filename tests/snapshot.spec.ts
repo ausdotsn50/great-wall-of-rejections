@@ -149,7 +149,7 @@ test('Escape closes the preview, and the focus goes back to "Share"', async ({ p
   await page.goto('/')
   // With the keyboard, because Safari gives a button no focus after a click.
   await page.getByRole('button', { name: 'Share' }).press('Enter')
-  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Download' })).toHaveAttribute('href')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Share' })).toBeFocused()

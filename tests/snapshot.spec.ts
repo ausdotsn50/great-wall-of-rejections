@@ -17,8 +17,9 @@ test('"Share" shows a preview, and "Download" saves it as a PNG file', async ({ 
   expect((await decode(page, png)).width).toBe(2480)
 })
 
-/** The dark text color, so that a test can look for text on the cork. */
+/** The color of the buttons, and the color of the text on the cork. */
 const INK = '#2b2119'
+const INK_ON_CORK = '#1a110a'
 
 /** The height of a Wall with one row of Notes: 30 + 170 + 30. */
 const ONE_ROW = 230
@@ -37,7 +38,7 @@ test('the picture has no entry form, no example Note, and no controls', async ({
   const button = { x: picture.width - 240, y: 0, width: 240, height: 180 }
   for (const area of [wall, button]) {
     expect(shareOfColor(picture, area, '#c8935a')).toBeGreaterThan(0.9)
-    for (const color of [INK, '#ffffff']) expect(shareOfColor(picture, area, color)).toBe(0)
+    for (const color of [INK, INK_ON_CORK, '#ffffff']) expect(shareOfColor(picture, area, color)).toBe(0)
   }
 })
 
@@ -89,7 +90,7 @@ test.describe('on a site with an address', () => {
     const picture = await takeSnapshot(page)
     const start = (120 + ONE_ROW) * 2
     expect(picture.height).toBeGreaterThan(start + 40)
-    const ink = boundsOfColor(picture, { x: 0, y: start, width: picture.width, height: picture.height - start }, INK)!
+    const ink = boundsOfColor(picture, { x: 0, y: start, width: picture.width, height: picture.height - start }, INK_ON_CORK)!
     const width = await page.evaluate(async () => {
       const context = document.createElement('canvas').getContext('2d')!
       context.font = '14px Rubik'

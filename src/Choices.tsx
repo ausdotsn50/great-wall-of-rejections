@@ -1,8 +1,12 @@
+import type { Background } from './wall'
+
 type Choice<Value extends string> = {
   value: Value
   label: string
   /** Shows the choice as a field of this color. The label is then only a name for screen readers. */
   color?: string
+  /** Shows the label on this background of the Wall. */
+  background?: Background
 }
 
 type Props<Value extends string> = {
@@ -13,12 +17,17 @@ type Props<Value extends string> = {
   onPick: (value: Value) => void
 }
 
-/** One row of choices in the controls of a Note. A choice applies at once. */
+/** A group of choices, for a Note or for the whole Wall. A choice applies at once. */
 export function Choices<Value extends string>({ name, choices, value, onPick }: Props<Value>) {
   return (
     <fieldset className="pick" aria-label={name}>
       {choices.map((choice) => (
-        <label key={choice.value} style={{ background: choice.color }} title={choice.color && choice.label}>
+        <label
+          key={choice.value}
+          style={{ background: choice.color }}
+          data-background={choice.background}
+          title={choice.color && choice.label}
+        >
           <input
             type="radio"
             name={name}

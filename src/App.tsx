@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { CustomizePanel } from './CustomizePanel'
 import { emptyDraft, EntryForm } from './EntryForm'
 import { useMovingNote } from './movingNote'
 import { NoteControls } from './NoteControls'
@@ -7,8 +8,12 @@ import { ShareDialog } from './ShareDialog'
 import { UndoDeletion } from './UndoDeletion'
 import {
   addRejection,
+  backgroundOf,
+  DEFAULT_TITLE,
   deletionOf,
   editRejection,
+  editWall,
+  titleOf,
   type Deletion,
   type PlacedRejection,
   type Rejection,
@@ -45,7 +50,15 @@ export function App({ store }: { store: WallStore }) {
   // a phone turns. The draft is kept here so that this does not lose it.
   const [draft, setDraft] = useState(emptyDraft)
   const [addedId, setAddedId] = useState<string | null>(null)
+  const [isCustomizing, setIsCustomizing] = useState(false)
+  const customizeButton = useRef<HTMLButtonElement>(null)
   const [sharedWall, setSharedWall] = useState<Wall | null>(null)
+
+  const background = wall ? backgroundOf(wall) : undefined
+  // On the body, because the background fills the whole window.
+  useLayoutEffect(() => {
+    if (background) document.body.dataset.background = background
+  }, [background])
 
   const { moving, moves } = useMovingNote(store)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -94,6 +107,12 @@ export function App({ store }: { store: WallStore }) {
     focusNote(rejection.id)
   }
 
+  function closePanel() {
+    setIsCustomizing(false)
+    // The button can be out of view, and the person stays at the same part of the Wall.
+    customizeButton.current?.focus({ preventScroll: true })
+  }
+
   /** Where the person pressed the mouse button. */
   const pressed = useRef<EventTarget>(null)
 
@@ -122,11 +141,27 @@ export function App({ store }: { store: WallStore }) {
       onPointerDownCapture={(event) => (pressed.current = event.target)}
       onClickCapture={closeControls}
     >
-      <WallHeading count={wall?.rejections.length} />
+      <WallHeading
+        title={wall ? titleOf(wall) : problem ? DEFAULT_TITLE : undefined}
+        count={wall?.rejections.length}
+      />
       {wall && (
-        <button className="button share-button" onClick={() => setSharedWall(store.getSnapshot().wall)}>
-          Share
-        </button>
+        <div className="wall-actions">
+          <button
+            ref={customizeButton}
+            className="button customize-button"
+            aria-expanded={isCustomizing}
+            onClick={() => (isCustomizing ? closePanel() : setIsCustomizing(true))}
+          >
+            Customize
+          </button>
+          <button className="button share-button" onClick={() => setSharedWall(store.getSnapshot().wall)}>
+            Share
+          </button>
+        </div>
+      )}
+      {wall && isCustomizing && (
+        <CustomizePanel wall={wall} onEdit={(edit) => void store.change(editWall(edit))} onClose={closePanel} />
       )}
       {problem && (
         <p className="problem" role="alert">

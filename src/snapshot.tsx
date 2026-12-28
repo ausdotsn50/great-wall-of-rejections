@@ -12,7 +12,7 @@ import {
 import { HiddenNote, Note } from './Note'
 import { loadFonts, paint } from './paint'
 import { WALL_WIDTH, wallHeight } from './placement'
-import type { Wall } from './wall'
+import { backgroundOf, titleOf, type Wall } from './wall'
 import { WallHeading } from './WallHeading'
 
 /** Safari on phones makes no canvas with more pixels. */
@@ -34,13 +34,14 @@ type SheetProps = { wall: Wall; choice: SnapshotChoice }
 /** What a Snapshot shows. It uses the same elements and styles as the page. */
 export function SnapshotSheet({ wall, choice }: SheetProps) {
   const { shape, frame, hidden } = choice
-  const heading = <WallHeading count={wall.rejections.length} />
+  const background = backgroundOf(wall)
+  const heading = <WallHeading title={titleOf(wall)} count={wall.rejections.length} hasFixedHeight={shape !== 'whole'} />
   const notes = <SnapshotNotes wall={wall} hidden={hidden} />
   const address = SITE_ADDRESS && <p className="site-address">{SITE_ADDRESS}</p>
   const size = { width: WALL_WIDTH, height: wallHeight(wall.rejections) }
   if (shape === 'whole') {
     return (
-      <div className="snapshot">
+      <div className="snapshot" data-background={background}>
         {heading}
         <div className="wall" style={size}>
           {notes}
@@ -51,7 +52,11 @@ export function SnapshotSheet({ wall, choice }: SheetProps) {
   }
   const scale = PICTURE_WIDTH / frame.width
   return (
-    <div className="snapshot framed" style={{ width: PICTURE_WIDTH, height: PICTURE_HEIGHTS[shape] }}>
+    <div
+      className="snapshot framed"
+      data-background={background}
+      style={{ width: PICTURE_WIDTH, height: PICTURE_HEIGHTS[shape] }}
+    >
       <div className="snapshot-heading" style={{ height: HEADING_HEIGHT }}>
         {heading}
       </div>

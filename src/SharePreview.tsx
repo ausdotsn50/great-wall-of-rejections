@@ -5,7 +5,7 @@ import { ADDRESS_HEIGHT, frameHeight, HEADING_HEIGHT, PICTURE_HEIGHTS, PICTURE_W
 import { ARROW_KEYS, place } from './Note'
 import { NOTE_SIZES, WALL_WIDTH, wallHeight } from './placement'
 import { SnapshotNotes, SnapshotSheet, type SnapshotChoice } from './snapshot'
-import type { PlacedRejection, Wall } from './wall'
+import { backgroundOf, type PlacedRejection, type Wall } from './wall'
 import { useWidth } from './WallArea'
 
 /** How far an arrow key moves the frame, in Wall units. */
@@ -93,6 +93,7 @@ export function SharePreview({ wall, choice, onFrameChange, onToggle }: Props) {
           <div
             ref={stage}
             className={isMoving ? 'stage moving' : 'stage'}
+            data-background={backgroundOf(wall)}
             style={{ width: STAGE_WIDTH, height, transform: `scale(${scale})` }}
           >
             {shape === 'whole' ? (

@@ -15,11 +15,51 @@ body {
   font: 16px/1.4 Rubik, system-ui, sans-serif;
 }
 
+/* What lies directly on a background of the Wall, or on a white box, takes these colors. */
 body,
-.snapshot,
-.stage {
-  /* Cork. A Snapshot can show an image, but not a CSS gradient. */
+[data-background],
+.problem,
+.entry,
+.controls,
+.customize,
+.undo,
+.share {
+  /* Darker than the text on a Note, because the dark dots of the cork leave less contrast. */
+  --on-wall: #1a110a;
+  --button: #2b2119;
+  --button-text: #fff;
+  --selected: #2b2119;
+  --focus: #08247e;
+  /* Between a Note and its outline. */
+  --outline-gap: transparent;
+}
+
+[data-background='chalkboard'] {
+  --on-wall: #f6f3ea;
+  --button: #f6f3ea;
+  --button-text: #2b2119;
+  --selected: #fff;
+  --focus: #a9c8ff;
+  /* A light outline is hard to see on another Note, so it gets a dark edge. */
+  --outline-gap: #1a110a;
+}
+
+/* The backgrounds of a Wall. A Snapshot can show an image, but not a CSS gradient. */
+body,
+[data-background] {
   background: #c8935a url('./cork.svg');
+}
+
+[data-background='brick'] {
+  background: #91b4b5 url('./brick.svg');
+}
+
+[data-background='chalkboard'] {
+  background: #2c443d url('./chalkboard.svg');
+}
+
+[data-background='paper'] {
+  background: #efe7d3 url('./paper.svg');
 }
 
 main {
@@ -37,12 +77,16 @@ main {
 
 h1 {
   margin: 0;
+  color: var(--on-wall);
   font: 44px/1 'Gochi Hand', cursive;
   text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .count {
   min-height: 22px;
+  color: var(--on-wall);
   margin: 6px 0 20px;
   line-height: 22px;
   text-align: center;
@@ -64,7 +108,7 @@ h1 {
 .wall-area.reading {
   max-height: 85svh;
   overflow: auto;
-  outline: 2px solid #2b2119;
+  outline: 2px solid var(--selected);
 }
 
 .button {
@@ -72,8 +116,8 @@ h1 {
   min-height: 44px;
   padding: 0 16px;
   border: 0;
-  background: #2b2119;
-  color: #fff;
+  background: var(--button);
+  color: var(--button-text);
   font: 20px/44px 'Gochi Hand', cursive;
   text-align: center;
   text-decoration: none;
@@ -90,18 +134,106 @@ h1 {
   margin: 0 auto 12px;
 }
 
+.customize-button,
 .share-button {
   position: absolute;
   top: 28px;
+}
+
+.customize-button {
+  left: 20px;
+}
+
+.share-button {
   right: 20px;
 }
 
+/* A long title does not go below the buttons beside it. */
+main > h1 {
+  margin-inline: 130px;
+}
+
 @media (width < 700px) {
-  .share-button {
-    display: block;
-    position: static;
-    margin: 0 auto 20px;
+  .wall-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 20px;
   }
+
+  .customize-button,
+  .share-button {
+    position: static;
+  }
+
+  main > h1 {
+    margin-inline: 0;
+  }
+}
+
+/* In front of the Wall, but behind the controls of a Note and "Undo", which come later in the page. */
+.customize {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: end;
+  gap: 12px 20px;
+  max-width: 1200px;
+  /* On a phone, most of the window still shows the Wall. If there are more choices, the panel scrolls. */
+  max-height: 45svh;
+  overflow: auto;
+  margin: 0 auto 20px;
+  padding: 10px 14px;
+  background: #fff;
+  box-shadow: 0 4px 16px #0008;
+}
+
+/* The browser does not scroll a Note to a place behind the panel. */
+html:has(.customize) {
+  scroll-padding-top: 110px;
+}
+
+.customize .title-field {
+  flex: 1 1 260px;
+}
+
+.customize .pick {
+  gap: 8px;
+}
+
+.customize .pick label {
+  padding: 0 12px;
+}
+
+@media (width < 700px) {
+  html:has(.customize) {
+    scroll-padding-top: min(220px, 45svh);
+  }
+
+  .customize {
+    flex-wrap: wrap;
+  }
+
+  .customize .title-field {
+    flex-basis: 100%;
+  }
+
+  .customize .pick {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .customize .pick label {
+    padding: 0;
+    white-space: nowrap;
+  }
+}
+
+.customize .title-field input {
+  display: block;
+  min-height: 44px;
 }
 
 .share {
@@ -222,7 +354,9 @@ h1 {
 }
 
 .stage .frame:focus-visible {
-  outline: calc(5px / var(--zoom)) solid #1257ff;
+  outline: calc(5px / var(--zoom)) solid var(--focus);
+  /* A second, white edge, because the shade makes every background dark. */
+  box-shadow: 0 0 0 calc(8px / var(--zoom)) #fff;
 }
 
 /* A finger sees that it picked up the area, and can now move. */
@@ -244,6 +378,7 @@ h1 {
 
 .toggle:focus-visible {
   outline-width: calc(3px / var(--zoom));
+  box-shadow: 0 0 0 calc(2px + 5px / var(--zoom)) #fff;
 }
 
 .share-status {
@@ -304,6 +439,18 @@ h1 {
   padding-top: 14px;
 }
 
+/* One line at full size. A long title gets smaller until its lines fit in the same height. */
+.framed h1 {
+  display: grid;
+  align-content: safe center;
+  height: 50px;
+  /* A little more space between two lines, and one line is still in the same place as on the page. */
+  margin-block: -3px;
+  padding-inline: 20px;
+  font-size: calc(44px * var(--text-scale, 1));
+  line-height: 1.13;
+}
+
 .framed .count {
   margin-bottom: 0;
 }
@@ -324,6 +471,7 @@ h1 {
 
 .site-address {
   margin: 0;
+  color: var(--on-wall);
   font-size: 14px;
   line-height: 20px;
   text-align: center;
@@ -455,6 +603,7 @@ h1 {
 /* They are outside the Wall, so they have the same size at any scale of the Wall. */
 .controls {
   position: absolute;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -498,8 +647,17 @@ h1 {
   cursor: pointer;
 }
 
+.pick label[data-background] {
+  color: var(--on-wall);
+}
+
 .pick input:checked {
   border: 4px solid #2b2119;
+}
+
+/* The white line shows the dark border also on a dark background. */
+.pick [data-background] input:checked {
+  box-shadow: inset 0 0 0 2px #fff;
 }
 
 .controls .actions {
@@ -513,6 +671,7 @@ h1 {
 
 .undo {
   position: fixed;
+  z-index: 1;
   bottom: 16px;
   left: 50%;
   display: flex;
@@ -526,11 +685,21 @@ h1 {
 }
 
 .selected {
-  outline: 3px solid #2b2119;
+  outline: 3px solid var(--selected);
   outline-offset: 2px;
 }
 
 :focus-visible {
-  outline: 3px solid #1257ff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* This outline is on the white box around a choice, and not on the background that the choice shows. */
+.pick input:focus-visible {
+  outline-color: #08247e;
+}
+
+.note.selected:not(.moving),
+.note:focus-visible:not(.moving) {
+  box-shadow: 0 0 0 2px var(--outline-gap), 0 10px 12px -5px #0006;
 }

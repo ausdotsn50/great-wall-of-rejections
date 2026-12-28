@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ExampleNote, Note } from './Note'
+import { withMovingNote, type MovingNote, type NoteMoves } from './movingNote'
 import { wallHeight, WALL_WIDTH } from './placement'
 import { isNew, type Wall } from './wall'
 
@@ -13,14 +14,17 @@ type Props = {
   /** The Rejection of the selected Note. */
   selectedId: string | null
   onSelect: (id: string) => void
+  /** The Note that the person drags now. */
+  moving: MovingNote | null
+  moves: NoteMoves
 }
 
 /** The Wall with its Notes at their saved positions, scaled down if the page is too narrow. */
-export function WallArea({ wall, addedId, entryForm, selectedId, onSelect }: Props) {
+export function WallArea({ wall, addedId, entryForm, selectedId, onSelect, moving, moves }: Props) {
   const area = useRef<HTMLElement>(null)
   const width = useWidth(area)
-  const rejections = wall?.rejections ?? []
-  const height = wallHeight(rejections)
+  const rejections = wall ? withMovingNote(wall, moving) : []
+  const height = wallHeight(moving ? [...rejections, moving.lowest] : rejections)
   const [wantsToRead, setWantsToRead] = useState(false)
   const isTooWide = width < WALL_WIDTH
   const isReading = isTooWide && wantsToRead
@@ -62,6 +66,8 @@ export function WallArea({ wall, addedId, entryForm, selectedId, onSelect }: Pro
                 rejection={rejection}
                 isSelected={rejection.id === selectedId}
                 onSelect={onSelect}
+                isMoving={rejection.id === moving?.id}
+                moves={moves}
               />
             ))}
           </div>

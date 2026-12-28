@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { emptyDraft, EntryForm } from './EntryForm'
+import { useMovingNote } from './movingNote'
 import { NoteControls } from './NoteControls'
 import { ShareDialog } from './ShareDialog'
 import { UndoDeletion } from './UndoDeletion'
@@ -46,6 +47,7 @@ export function App({ store }: { store: WallStore }) {
   const [addedId, setAddedId] = useState<string | null>(null)
   const [sharedWall, setSharedWall] = useState<Wall | null>(null)
 
+  const { moving, moves } = useMovingNote(store)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [deletion, setDeletion] = useState<LatestDeletion | null>(null)
   const selected = wall?.rejections.find(({ id }) => id === selection?.id)
@@ -138,6 +140,8 @@ export function App({ store }: { store: WallStore }) {
         entryForm={isWide && entryForm}
         selectedId={selected?.id ?? null}
         onSelect={select}
+        moving={moving}
+        moves={moves}
       />
       {deletion && (
         <UndoDeletion

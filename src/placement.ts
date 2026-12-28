@@ -35,6 +35,19 @@ export function firstFreeSpace(notes: readonly Position[]): Position {
   throw new Error('Unreachable: the space below the lowest Note is always free.')
 }
 
+/**
+ * The nearest place where the whole Note is inside the left, right, and top edges, with the corners
+ * that its tilt turns outward. There is no bottom edge, because the Wall grows.
+ */
+export function insideEdges({ x, y }: Position, tilt: number): Position {
+  const angle = (Math.abs(tilt) * Math.PI) / 180
+  const corner = Math.ceil((NOTE_SIZE / 2) * (Math.cos(angle) + Math.sin(angle) - 1))
+  return {
+    x: Math.max(corner, Math.min(x, WALL_WIDTH - NOTE_SIZE - corner)),
+    y: Math.max(corner, y),
+  }
+}
+
 /** The Wall ends below its lowest Note, or below the entry form if that is lower. */
 export function wallHeight(notes: readonly Position[]): number {
   return Math.max(ENTRY_POSITION.y, ...notes.map((note) => note.y)) + NOTE_SIZE + EDGE

@@ -190,7 +190,18 @@ h1 {
 }
 
 .note[tabindex] {
-  cursor: pointer;
+  cursor: grab;
+  /* Without this, a drag or a long touch also selects text or opens a menu. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* In front of the other Notes until the drop. After it, the saved order says what is in front. */
+.note.moving {
+  z-index: 1;
+  cursor: grabbing;
+  box-shadow: 0 24px 22px -6px #0007;
 }
 
 .example {

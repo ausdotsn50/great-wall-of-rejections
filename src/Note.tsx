@@ -1,5 +1,7 @@
 import { memo, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { formatDay } from './day'
+import { useDrag, type Distance } from './dragging'
+import type { NoteMoves } from './movingNote'
 import { newPlacement, type NoteColor, type PlacedRejection, type Placement } from './wall'
 
 const COLORS: Record<NoteColor, string> = {
@@ -8,6 +10,16 @@ const COLORS: Record<NoteColor, string> = {
   green: '#8fe3c0',
   blue: '#8fd0ff',
   orange: '#ffb765',
+}
+
+/** How far an arrow key moves the selected Note, in Wall units. */
+const KEY_STEP = 10
+
+const ARROW_KEYS: Partial<Record<string, Distance>> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
 }
 
 function look({ x, y, tilt, color }: Placement) {
@@ -41,10 +53,23 @@ type Props = {
   isSelected?: boolean
   /** Without this, for example in a Snapshot, a person cannot select the Note. */
   onSelect?: (id: string) => void
+  isMoving?: boolean
+  /** Without this, a person cannot move the Note. */
+  moves?: NoteMoves
 }
 
-export const Note = memo(function Note({ rejection, isSelected = false, onSelect }: Props) {
+export const Note = memo(function Note({ rejection, isSelected = false, onSelect, isMoving = false, moves }: Props) {
   const note = useRef<HTMLElement>(null)
+  useDrag(
+    note,
+    '.wall',
+    moves && {
+      onPickUp: () => moves.pickUp(rejection.id),
+      onMove: moves.drag,
+      onDrop: moves.drop,
+      onCancel: moves.cancel,
+    },
+  )
 
   useLayoutEffect(() => {
     const fit = () => fitText(note.current!)
@@ -58,15 +83,20 @@ export const Note = memo(function Note({ rejection, isSelected = false, onSelect
     <article
       ref={note}
       id={rejection.id}
-      className={isSelected ? 'note selected' : 'note'}
+      className={['note', isSelected && 'selected', isMoving && 'moving'].filter(Boolean).join(' ')}
       style={look(rejection)}
       aria-label={rejection.who}
       {...(onSelect && {
         tabIndex: 0,
-        'aria-description': isSelected ? 'Selected. Press Tab to change it.' : 'Press Enter to select it.',
+        'aria-description': isSelected ? 'Selected. Press an arrow key to move it, or Tab to change it.' : 'Press Enter to select it.',
         onClick: () => onSelect(rejection.id),
         onKeyDown: (event: KeyboardEvent) => {
           if (event.key === 'Enter') onSelect(rejection.id)
+          const direction = ARROW_KEYS[event.key]
+          if (!direction || !moves || !isSelected || event.altKey || event.ctrlKey || event.metaKey) return
+          // Otherwise the page or the area of the Wall scrolls too.
+          event.preventDefault()
+          moves.step(rejection.id, { x: direction.x * KEY_STEP, y: direction.y * KEY_STEP })
         },
       })}
     >

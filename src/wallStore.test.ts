@@ -1,6 +1,7 @@
 import { IDBFactory, IDBObjectStore as FDBObjectStore } from 'fake-indexeddb'
 import { afterEach, expect, test, vi } from 'vitest'
-import { addRejection, deletionOf, editRejection, type Rejection, type Wall } from './wall'
+import { countLoad, countNote, isBackupDue, settle } from './backupHistory'
+import { addRejection, deletionOf, editRejection, replaceWall, type Rejection, type Wall } from './wall'
 import { createWallStore, type WallStore } from './wallStore'
 
 const acme: Rejection = { id: 'a', who: 'Acme', detail: 'Never replied', date: '2026-03-04' }
@@ -36,6 +37,7 @@ test('a new store on the same browser loads the saved Wall', async () => {
 
   expect(second.getSnapshot()).toEqual({
     wall: { version: 1, rejections: [{ ...acme, x: 224, y: 30, size: 'medium', tilt: expect.any(Number), color: 'yellow' }] },
+    history: { added: 0, settled: 0, loads: 0 },
     problem: null,
     isSaved: true,
   })
@@ -194,4 +196,91 @@ test('never overwrites a Wall that a newer version of the site saved', async () 
 
   // No store can read this record, so the test looks in the database itself.
   expect(await savedRecord(factory)).toEqual(newerWall)
+})
+
+/** Adds new Notes as the page does. */
+async function addNotes(store: WallStore, count: number) {
+  for (let index = 0; index < count; index++) await store.change(addRejection({ ...acme, id: crypto.randomUUID() }), countNote)
+}
+
+const isDue = (store: WallStore) => isBackupDue(store.getSnapshot().history)
+
+test('a backup is due after 10 new Notes in all tabs together, also after a reload', async () => {
+  const factory = new IDBFactory()
+  const [tabA, tabB] = [createWallStore(factory), createWallStore(factory)]
+  await Promise.all([addNotes(tabA, 4), addNotes(tabB, 5)])
+  const reloaded = createWallStore(factory)
+  await reloaded.sync()
+  expect(isDue(reloaded)).toBe(false)
+  await addNotes(reloaded, 1)
+  expect(isDue(reloaded)).toBe(true)
+  await vi.waitFor(() => expect([tabA, tabB].map(isDue)).toEqual([true, true]))
+})
+
+test('an edit, a deletion, and Undo are not new Notes', async () => {
+  const store = createWallStore(new IDBFactory())
+  await addNotes(store, 9)
+  const { id } = store.getSnapshot().wall!.rejections[0]!
+  const { remove, undo } = deletionOf(id)
+  for (const change of [editRejection(id, { who: 'Borealis' }), remove, undo]) await store.change(change)
+  expect(isDue(store)).toBe(false)
+  await addNotes(store, 1)
+  expect(isDue(store)).toBe(true)
+})
+
+test('a backup settles only the Notes that it holds, and a second one at the same time settles no more', async () => {
+  const factory = new IDBFactory()
+  const [tabA, tabB] = [createWallStore(factory), createWallStore(factory)]
+  await addNotes(tabA, 10)
+  await tabB.sync()
+  const { added } = tabA.getSnapshot().history
+  // Tab B adds a Note after tab A wrote its backup.
+  await addNotes(tabB, 1)
+  await Promise.all([tabA.change((wall) => wall, settle(added)), tabB.change((wall) => wall, settle(added))])
+  await tabA.sync()
+  expect(isDue(tabA)).toBe(false)
+  await addNotes(tabA, 8)
+  expect(isDue(tabA)).toBe(false)
+  await addNotes(tabA, 1)
+  expect(isDue(tabA)).toBe(true)
+})
+
+test('a loaded Wall replaces the old one in all tabs, and its Notes are not new', async () => {
+  const factory = new IDBFactory()
+  const [tabA, tabB] = [createWallStore(factory), createWallStore(factory)]
+  await addNotes(tabA, 12)
+  await tabB.sync()
+  const loaded: Wall = { version: 1, rejections: [], title: 'Forty times no' }
+  await tabA.change(replaceWall(loaded), countLoad)
+  await vi.waitFor(() => expect(tabB.getSnapshot().wall).toEqual(loaded))
+  expect(tabB.getSnapshot().history.loads).toBe(1)
+  expect(isDue(tabB)).toBe(false)
+  await addNotes(tabB, 9)
+  expect(isDue(tabB)).toBe(false)
+  await addNotes(tabB, 1)
+  expect(isDue(tabB)).toBe(true)
+})
+
+test('the Wall and the count of new Notes fail and succeed together', async () => {
+  const factory = new IDBFactory()
+  const store = createWallStore(factory)
+  await addNotes(store, 9)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  // The first write in the transaction succeeds, and the second one fails.
+  const { put } = FDBObjectStore.prototype
+  let writes = 0
+  const disk = vi.spyOn(FDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+    if (++writes % 2 === 0) throw new DOMException('No space left', 'QuotaExceededError')
+    return put.apply(this, args) as IDBRequest<IDBValidKey>
+  })
+  await addNotes(store, 1)
+  expect(isDue(store)).toBe(true)
+  const reloaded = createWallStore(factory)
+  await reloaded.sync()
+  expect(reloaded.getSnapshot()).toMatchObject({ wall: { rejections: { length: 9 } }, history: { added: 9 } })
+
+  disk.mockRestore()
+  await store.sync()
+  await reloaded.sync()
+  expect(reloaded.getSnapshot()).toMatchObject({ wall: { rejections: { length: 10 } }, history: { added: 10 } })
 })

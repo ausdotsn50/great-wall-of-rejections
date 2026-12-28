@@ -125,6 +125,11 @@ export function handwritingOf(wall: Wall): Handwriting {
   return wall.handwriting ?? 'gochi-hand'
 }
 
+/** For a Wall from a backup. */
+export function replaceWall(loaded: Wall): WallChange {
+  return () => loaded
+}
+
 /** What a person can change in the Wall itself, apart from its Notes and stickers. */
 export type WallEdit = Pick<Wall, 'title' | 'background' | 'handwriting'>
 

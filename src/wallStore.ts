@@ -1,8 +1,17 @@
+import { emptyHistory, type BackupHistory, type HistoryChange } from './backupHistory'
 import { emptyWall, type Wall, type WallChange } from './wall'
 
 const DATABASE = 'great-wall-of-rejections'
 const TABLE = 'walls'
 const KEY = 'wall'
+const HISTORY_KEY = 'backup-history'
+
+/** All that is in the database. It is read and written in one transaction, so its parts always agree. */
+type Saved = { wall: Wall; history: BackupHistory }
+
+type Change = (saved: Saved) => Saved
+
+const nothing: Saved = { wall: emptyWall, history: emptyHistory }
 
 /**
  * - `not-opened`: the saved Wall could not be read, so the page does not show it.
@@ -13,6 +22,7 @@ export type WallProblem = 'not-opened' | 'not-saved'
 export type WallSnapshot = {
   /** What the page shows, with unsaved changes included. Null until the saved Wall is read. */
   wall: Wall | null
+  history: BackupHistory
   problem: WallProblem | null
   /** False while the page shows a change that is not in the database yet. */
   isSaved: boolean
@@ -28,14 +38,14 @@ export type WallStore = ReturnType<typeof createWallStore>
 export function createWallStore(factory: IDBFactory) {
   const otherTabs = new BroadcastChannel(DATABASE)
   const listeners = new Set<() => void>()
-  let saved: Wall | null = null
-  let unsaved: WallChange[] = []
-  let snapshot: WallSnapshot = { wall: null, problem: null, isSaved: true }
+  let saved: Saved | null = null
+  let unsaved: Change[] = []
+  let snapshot: WallSnapshot = { wall: null, history: emptyHistory, problem: null, isSaved: true }
   let lastSync = Promise.resolve()
 
   function publish(problem: WallProblem | null) {
-    const wall = saved || unsaved.length ? applyAll(unsaved, saved ?? emptyWall) : null
-    snapshot = { wall, problem, isSaved: unsaved.length === 0 }
+    const { wall, history } = applyAll(unsaved, saved ?? nothing)
+    snapshot = { wall: saved || unsaved.length ? wall : null, history, problem, isSaved: unsaved.length === 0 }
     listeners.forEach((listener) => listener())
   }
 
@@ -67,16 +77,17 @@ export function createWallStore(factory: IDBFactory) {
       return () => void listeners.delete(listener)
     },
     sync,
-    change(change: WallChange): Promise<void> {
-      unsaved = [...unsaved, change]
+    /** `historyChange` is saved together with the change of the Wall, or not at all. */
+    change(change: WallChange, historyChange: HistoryChange = (history) => history): Promise<void> {
+      unsaved = [...unsaved, ({ wall, history }) => ({ wall: change(wall), history: historyChange(history) })]
       publish(snapshot.problem)
       return sync()
     },
   }
 }
 
-function applyAll(changes: WallChange[], wall: Wall): Wall {
-  return changes.reduce((result, change) => change(result), wall)
+function applyAll(changes: Change[], saved: Saved): Saved {
+  return changes.reduce((result, change) => change(result), saved)
 }
 
 function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
@@ -88,24 +99,29 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   })
 }
 
-async function readAndWrite(factory: IDBFactory, changes: WallChange[]): Promise<Wall> {
+async function readAndWrite(factory: IDBFactory, changes: Change[]): Promise<Saved> {
   const database = await openDatabase(factory)
   try {
-    return await new Promise<Wall>((resolve, reject) => {
+    return await new Promise<Saved>((resolve, reject) => {
       const transaction = database.transaction(TABLE, changes.length ? 'readwrite' : 'readonly')
       const table = transaction.objectStore(TABLE)
+      const historyRequest = table.get(HISTORY_KEY)
       const request = table.get(KEY)
-      let wall: Wall
+      let saved: Saved
+      // The requests succeed in their order, so the history is there too.
       request.onsuccess = () => {
         try {
-          wall = applyAll(changes, readWall(request.result))
-          if (changes.length) table.put(wall, KEY)
+          const history = (historyRequest.result as BackupHistory | undefined) ?? emptyHistory
+          saved = applyAll(changes, { wall: readWall(request.result), history })
+          if (!changes.length) return
+          table.put(saved.wall, KEY)
+          table.put(saved.history, HISTORY_KEY)
         } catch (error) {
           reject(error)
           transaction.abort()
         }
       }
-      transaction.oncomplete = () => resolve(wall)
+      transaction.oncomplete = () => resolve(saved)
       transaction.onabort = () => reject(transaction.error ?? new Error('The Wall was not saved.'))
     })
   } finally {

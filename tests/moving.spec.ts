@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { decode, downloadSnapshot, shareOfColor } from './picture'
-import { addRejection, reload, waitUntilSaved } from './saving'
+import { openWall } from './notes'
+import { reload, waitUntilSaved } from './saving'
 import { finger } from './touch'
 
 const WIDE = { width: 1280, height: 720 }
@@ -9,12 +10,6 @@ const PHONE = { width: 390, height: 844 }
 const notes = (page: Page) => page.getByRole('article')
 const note = (page: Page, who: string) => page.getByRole('article', { name: who, exact: true })
 const controls = (page: Page) => page.getByRole('group', { name: /^Change / })
-
-async function openWall(page: Page, ...names: string[]) {
-  await page.goto('/')
-  for (const who of names) await addRejection(page, who)
-  await expect(notes(page)).toHaveCount(names.length)
-}
 
 /** The center of a Note in the window. The tilt of a Note does not move its center. */
 async function centerOf(page: Page, who: string) {

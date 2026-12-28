@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { contrast } from './contrast'
+import { expectTextFits, LONGEST, openWall, SIZES } from './notes'
 import { averageColor, decode, downloadFromPreview, shareOfColor } from './picture'
 import { addRejection, reload, submitRejection, waitUntilSaved } from './saving'
 
@@ -7,12 +8,6 @@ const notes = (page: Page) => page.getByRole('article')
 const note = (page: Page, who: string) => page.getByRole('article', { name: who, exact: true })
 const controls = (page: Page) => page.getByRole('group', { name: /^Change / })
 const choice = (page: Page, name: string) => controls(page).getByRole('radio', { name, exact: true })
-
-async function openWall(page: Page, ...names: string[]) {
-  await page.goto('/')
-  for (const who of names) await addRejection(page, who)
-  await expect(notes(page)).toHaveCount(names.length)
-}
 
 /** The color and the size of a Note, without its tilt. */
 const lookOf = (page: Page, who: string) =>
@@ -45,12 +40,6 @@ test('the person picks one of six colors, and the Note keeps it', async ({ page 
   await reload(page)
   expect((await lookOf(page, 'Acme')).color).toBe('rgb(255, 255, 255)')
 })
-
-const SIZES = [
-  { name: 'Small', size: 140 },
-  { name: 'Medium', size: 170 },
-  { name: 'Large', size: 230 },
-]
 
 test('the person picks one of three sizes, and the Note keeps it. A new Note is medium', async ({ page }) => {
   await openWall(page, 'Acme')
@@ -213,12 +202,6 @@ test('the name, the Detail, and the date have enough contrast on every color', a
   }
 })
 
-const LONGEST = [
-  { text: 'wide letters', who: 'W'.repeat(60), detail: 'W'.repeat(90) },
-  { text: 'words', who: 'International '.repeat(5).slice(0, 60), detail: 'Interviews and more '.repeat(5).slice(0, 90) },
-  { text: 'Chinese characters', who: '拒'.repeat(60), detail: '绝'.repeat(90) },
-]
-
 for (const { text, who, detail } of LONGEST) {
   test(`the longest name and Detail fit in every size: ${text}`, async ({ page }) => {
     await page.goto('/')
@@ -228,28 +211,7 @@ for (const { text, who, detail } of LONGEST) {
     await notes(page).click()
     for (const { name, size } of SIZES) {
       await choice(page, name).click()
-      await expect(async () => {
-        const lines = await notes(page).evaluate((element: HTMLElement) =>
-          ([...element.children] as HTMLElement[]).map((line) => ({
-            left: line.offsetLeft,
-            right: line.offsetLeft + line.scrollWidth,
-            top: line.offsetTop,
-            bottom: line.offsetTop + line.offsetHeight,
-            fontSize: parseFloat(getComputedStyle(line).fontSize),
-          })),
-        )
-        expect(lines).toHaveLength(3)
-        let end = 0
-        for (const { left, right, top, bottom, fontSize } of lines) {
-          // The browser rounds each of these numbers to a whole unit.
-          expect(top).toBeGreaterThanOrEqual(end - 1)
-          expect(left).toBeGreaterThanOrEqual(0)
-          expect(right).toBeLessThanOrEqual(size)
-          expect(fontSize).toBeGreaterThan(5)
-          end = bottom
-        }
-        expect(end).toBeLessThanOrEqual(size)
-      }).toPass({ timeout: 3000 })
+      await expectTextFits(page, size)
     }
   })
 }

@@ -6,6 +6,7 @@ import {
   downloadFromPreview,
   largestDifference,
   shareOfColor,
+  takePicture,
   type Area,
   type Picture,
 } from './picture'
@@ -44,10 +45,6 @@ const PINK = '#ff9ec4'
 
 /** The part of a framed picture that shows the Wall. The rest is for the count and the address. */
 const windowOf = ({ width, height }: Picture): Area => ({ x: 0, y: 147, width, height: height - 147 - 51 })
-
-async function takePicture(page: Page) {
-  return decode(page, (await downloadFromPreview(page)).png)
-}
 
 async function press(page: Page, key: string, times: number) {
   for (let count = 0; count < times; count++) await page.keyboard.press(key)

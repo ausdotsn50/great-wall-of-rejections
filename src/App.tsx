@@ -8,7 +8,7 @@ import { CustomizePanel } from './CustomizePanel'
 import { today } from './day'
 import { emptyDraft, EntryForm } from './EntryForm'
 import { askToKeepData } from './keepData'
-import { useMovingItem } from './movingNote'
+import { useMovingItem } from './movingItem'
 import { NoteControls } from './NoteControls'
 import { ShareDialog } from './ShareDialog'
 import { StickerControls } from './StickerControls'
@@ -24,6 +24,7 @@ import {
   emptyWall,
   handwritingOf,
   isNew,
+  isSticker,
   replaceWall,
   stickersOf,
   titleOf,
@@ -43,7 +44,7 @@ const PROBLEM_MESSAGES: Record<WallProblem, string> = {
   'not-saved':
     'Your Wall is not saved. The browser could not store your latest changes. If you close this page, you lose them.',
   'not-opened':
-    'Your saved Wall could not be opened. New Notes on this page are not saved.',
+    'Your saved Wall could not be opened. New Notes on this page are not saved. You cannot download or load a backup until your saved Wall opens.',
 }
 
 /** The selected Note or sticker, and what the person typed in the controls of the Note and did not save yet. */
@@ -59,7 +60,7 @@ type LatestDeletion = Deletion & {
 }
 
 export function App({ store }: { store: WallStore }) {
-  const { wall, history, problem, isSaved } = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const { wall, history, problem, isOpen, isSaved } = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const isWide = useIsWide()
   // The form moves to another place in the page when the window crosses 700 pixels, for example when
   // a phone turns. The draft is kept here so that this does not lose it.
@@ -87,17 +88,42 @@ export function App({ store }: { store: WallStore }) {
 
   // A backup replaced the Wall, here or in another tab. It can have a Note with the same id, so "Undo" and
   // the typed text of the old Wall must not reach it.
-  const [knownLoads, setKnownLoads] = useState(history.loads)
-  if (knownLoads !== history.loads) {
-    setKnownLoads(history.loads)
-    setSelection(null)
-    setDeletion(null)
+  // Null until the saved Wall is open. A Wall that opens late replaces nothing, and the new Notes stay.
+  const loads = isOpen ? history.loads : null
+  const [knownLoads, setKnownLoads] = useState(loads)
+  if (knownLoads !== loads) {
+    setKnownLoads(loads)
+    if (knownLoads !== null) {
+      setSelection(null)
+      setDeletion(null)
+    }
   }
 
-  const select = useCallback((id: string) => {
-    // A second click on the selected Note keeps what the person typed.
-    setSelection((current) => (current?.id === id ? current : { id, edit: {} }))
-  }, [])
+  /** The selection of the last render. Null as soon as its text is saved, so that nothing saves it twice. */
+  const unsavedSelection = useRef<Selection | null>(null)
+  useLayoutEffect(() => {
+    unsavedSelection.current = selection
+  }, [selection])
+
+  /** Saves what the person typed in the controls, and closes them. */
+  const saveSelection = useCallback(() => {
+    const current = unsavedSelection.current
+    unsavedSelection.current = null
+    if (current && Object.keys(current.edit).length) void store.change(editRejection(current.id, current.edit))
+    setSelection(null)
+  }, [store])
+
+  // It must stay the same function, or each render draws every Note again.
+  const select = useCallback(
+    (id: string) => {
+      // A second click on the selected Note keeps what the person typed.
+      if (unsavedSelection.current?.id === id) return
+      // The keyboard selects without a click, so `closeControls` did not save.
+      saveSelection()
+      setSelection({ id, edit: {} })
+    },
+    [saveSelection],
+  )
 
   /** For a change that can bring the first Rejection of this browser. */
   async function changeNotes(change: WallChange, historyChange: HistoryChange) {
@@ -133,8 +159,8 @@ export function App({ store }: { store: WallStore }) {
   }
 
   async function add(rejection: Rejection) {
-    // "Undo" can still bring a Note back to its old place, so a new Note does not cover that place.
-    const keepFree = deletion && !('kind' in deletion.item) ? [deletion.item] : []
+    // "Undo" can still bring a Note or a sticker back to its old place, so a new Note does not take that place.
+    const keepFree = deletion ? [deletion.item] : []
     await changeNotes(addRejection(rejection, keepFree), countNote)
     // Only now is the place final: another tab can add a Note at the same time.
     setAddedId(rejection.id)
@@ -148,17 +174,13 @@ export function App({ store }: { store: WallStore }) {
     if (!isLargeEnough) setAddedId(id)
   }
 
-  function save({ id, edit }: Selection) {
-    if (Object.keys(edit).length) void store.change(editRejection(id, edit))
-    setSelection(null)
-  }
-
   function remove(item: WallItem) {
-    const items: WallItem[] = 'kind' in item ? stickersOf(wall!) : wall!.rejections
+    const items: WallItem[] = isSticker(item) ? stickersOf(wall!) : wall!.rejections
     const index = items.indexOf(item)
     const latest = deletionOf(item.id)
+    // First, so that "Undo" also brings back what the person typed.
+    saveSelection()
     void store.change(latest.remove)
-    setSelection(null)
     setDeletion({
       ...latest,
       key: crypto.randomUUID(),
@@ -191,7 +213,7 @@ export function App({ store }: { store: WallStore }) {
     // A person can select text in a field and release the button outside the controls. A click from
     // the keyboard has no detail and no press.
     const start = (event.detail ? pressed.current : null) ?? event.target
-    if (!(start as Element).closest('.controls, .selected')) save(selection)
+    if (!(start as Element).closest('.controls, .selected')) saveSelection()
   }
 
   const entryForm = (
@@ -246,7 +268,7 @@ export function App({ store }: { store: WallStore }) {
       )}
       {!isWide && entryForm}
       {/* Below the form of a phone, so that the form does not move while the person types. */}
-      {wall && wall.rejections.length > 0 && isBackupDue(history) && (
+      {wall && isOpen && wall.rejections.length > 0 && isBackupDue(history) && (
         <BackupReminder
           onDownload={() => answerReminder(downloadBackup)}
           onClose={() => answerReminder(() => settleHistory(history.added))}
@@ -261,7 +283,8 @@ export function App({ store }: { store: WallStore }) {
         moving={moving}
         moves={moves}
       />
-      {wall && (
+      {/* Before that, a backup would miss the saved Notes, and a load would replace them without a word. */}
+      {wall && isOpen && (
         <BackupActions
           store={store}
           wall={wall}
@@ -272,7 +295,7 @@ export function App({ store }: { store: WallStore }) {
       {deletion && (
         <UndoDeletion
           key={deletion.key}
-          what={'kind' in deletion.item ? 'Sticker' : 'Note'}
+          what={isSticker(deletion.item) ? 'Sticker' : 'Note'}
           onUndo={() => undo(deletion)}
           onExpire={(hadFocus) => {
             if (hadFocus) focusItem(deletion.neighborId, { preventScroll: true })
@@ -290,7 +313,7 @@ export function App({ store }: { store: WallStore }) {
           onLookChange={(look) => void store.change(editRejection(selected.id, look))}
           onSave={() => {
             focusItem(selected.id)
-            save(selection)
+            saveSelection()
           }}
           onCancel={() => setSelection(null)}
           onDelete={() => remove(selected)}

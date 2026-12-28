@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectTextFits, LONGEST, SIZES } from './notes'
 import { averageColor, decode, downloadFromPreview, downloadSnapshot, largestDifference, shareOfColor } from './picture'
 import { addRejection, reload, waitUntilSaved } from './saving'
 
@@ -55,45 +56,13 @@ test('the first visit loads no font that nobody picked, and no font comes from a
   for (const url of fonts) expect(url).toMatch(new RegExp(`^${baseURL}/assets/`))
 })
 
-const LONGEST = [
-  { text: 'wide letters', who: 'W'.repeat(60), detail: 'W'.repeat(90) },
-  { text: 'words', who: 'International '.repeat(5).slice(0, 60), detail: 'Interviews and more '.repeat(5).slice(0, 90) },
+/** Some letters of the three fonts are taller than others, and accents make them taller still. */
+const LONGEST_AND_TALLEST = [
+  ...LONGEST,
   { text: 'tall letters', who: 'ÅÉgjpqy '.repeat(8).slice(0, 60), detail: 'Ẫ|fjgÇq '.repeat(12).slice(0, 90) },
-  { text: 'Chinese characters', who: '拒'.repeat(60), detail: '绝'.repeat(90) },
 ]
 
-/** Fails if a line of text on a Note is outside it or on another line. The numbers are in Wall units. */
-async function expectTextFits(page: Page, size: number) {
-  await expect(async () => {
-    const lines = await notes(page).evaluate((element: HTMLElement) =>
-      [...element.querySelectorAll<HTMLElement>('strong, span, time')].map((line) => ({
-        left: line.offsetLeft,
-        right: line.offsetLeft + line.scrollWidth,
-        top: line.offsetTop,
-        bottom: line.offsetTop + line.offsetHeight,
-        fontSize: parseFloat(getComputedStyle(line).fontSize),
-      })),
-    )
-    expect(lines).toHaveLength(3)
-    let end = 0
-    for (const { left, right, top, bottom, fontSize } of lines) {
-      expect(top).toBeGreaterThanOrEqual(end - 1)
-      expect(left).toBeGreaterThanOrEqual(0)
-      expect(right).toBeLessThanOrEqual(size)
-      expect(fontSize).toBeGreaterThan(5)
-      end = bottom
-    }
-    expect(end).toBeLessThanOrEqual(size)
-  }).toPass({ timeout: 3000 })
-}
-
-const SIZES = [
-  { name: 'Small', size: 140 },
-  { name: 'Medium', size: 170 },
-  { name: 'Large', size: 230 },
-]
-
-for (const { text, who, detail } of LONGEST) {
+for (const { text, who, detail } of LONGEST_AND_TALLEST) {
   test(`the longest name and Detail fit in every size and every handwriting: ${text}`, async ({ page }) => {
     await page.goto('/')
     await page.getByLabel('Detail (optional)').fill(detail)
@@ -199,7 +168,7 @@ test('the picture shows a pin and tape, also on a hidden Note', async ({ page })
   expect(looks.Tape![2]! - looks.None![2]!).toBeGreaterThan(25)
 })
 
-for (const { text, who, detail } of LONGEST) {
+for (const { text, who, detail } of LONGEST_AND_TALLEST) {
   test(`a pin and tape cover no text, in every size and handwriting: ${text}`, async ({ page }) => {
     await page.goto('/')
     await page.getByLabel('Detail (optional)').fill(detail)

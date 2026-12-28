@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject, type SubmitEvent } from 'react'
-import { useNextToNote } from './nextToNote'
+import { useNextToItem } from './nextToItem'
 
 type Props = {
   form: RefObject<HTMLFormElement | null>
@@ -18,7 +18,7 @@ type Props = {
  * the Wall can be scaled down, and in "Read" its area cuts off what does not fit.
  */
 export function ItemControls({ form, id, label, children, onSubmit, onCancel, onFocusLost }: Props) {
-  useNextToNote(form, id)
+  useNextToItem(form, id)
 
   useEffect(() => {
     function closeOnEscape(event: globalThis.KeyboardEvent) {
@@ -38,14 +38,14 @@ export function ItemControls({ form, id, label, children, onSubmit, onCancel, on
   })
   useEffect(
     () => () => {
-      // Runs after the Note and the controls left the page. A deletion on this page moves the focus itself.
+      // Runs after the Note or sticker and the controls left the page. A deletion on this page moves the focus itself.
       const isFocusLost = !document.activeElement || document.activeElement === document.body
       if (isFocusLost && !document.getElementById(id)) focusLost.current()
     },
     [id],
   )
 
-  // The controls come just after their Note in the Tab order, although they are elsewhere in the page.
+  // The controls come just after their Note or sticker in the Tab order, although they are elsewhere in the page.
   useEffect(() => {
     const item = document.getElementById(id)
     function enterControls(event: globalThis.KeyboardEvent) {
@@ -62,7 +62,7 @@ export function ItemControls({ form, id, label, children, onSubmit, onCancel, on
     const isFirst = event.target === firstControl(form)
     const isLast = event.target === form.current?.querySelector('button:last-of-type')
     if (event.shiftKey ? !isFirst : !isLast) return
-    // From the last control, the browser itself then moves on to what comes after the Note.
+    // From the last control, the browser itself then moves on to what comes after the Note or sticker.
     if (event.shiftKey) event.preventDefault()
     document.getElementById(id)?.focus()
   }

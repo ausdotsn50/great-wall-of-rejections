@@ -1,11 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { averageColor, boundsOfColor, decode, downloadFromPreview, downloadSnapshot, largestDifference, shareOfColor, type Area, type Picture } from './picture'
+import { averageColor, boundsOfColor, decode, downloadSnapshot, largestDifference, shareOfColor, takePicture, takeSnapshot, type Area, type Picture } from './picture'
 import { addRejection, reload, submitRejection, waitUntilSaved } from './saving'
-
-/** Decodes a new Snapshot. */
-async function takeSnapshot(page: Page) {
-  return decode(page, (await downloadSnapshot(page)).png)
-}
 
 test('"Share" shows a preview, and "Download" saves it as a PNG file', async ({ page }) => {
   await page.goto('/')
@@ -70,7 +65,7 @@ test('the first Snapshot on a new page waits for the fonts', async ({ page }) =>
   await expect(page.getByText('Making the picture…')).toBeVisible()
   expect(await page.evaluate(() => [...document.fonts].some((font) => font.status === 'loaded'))).toBe(false)
   release()
-  const first = await decode(page, (await downloadFromPreview(page)).png)
+  const first = await takePicture(page)
   const second = await takeSnapshot(page)
   expect(first.pixels.equals(second.pixels)).toBe(true)
 })
